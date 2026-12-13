@@ -39,7 +39,7 @@ void populate_message_info(rmw_message_info_t* message_info, const ::rmw::iox2::
     message_info->source_timestamp = sample_info.header.source_timestamp;
     message_info->received_timestamp = received;
     message_info->publication_sequence_number = sample_info.header.publication_sequence_number;
-    message_info->reception_sequence_number = RMW_MESSAGE_INFO_SEQUENCE_NUMBER_UNSUPPORTED;
+    message_info->reception_sequence_number = sample_info.reception_sequence_number;
     message_info->from_intra_process = false;
     message_info->publisher_gid = rmw_gid_t{};
     message_info->publisher_gid.implementation_identifier = rmw_get_implementation_identifier();
