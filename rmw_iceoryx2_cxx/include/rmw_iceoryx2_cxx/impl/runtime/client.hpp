@@ -19,6 +19,7 @@
 #include "rmw_iceoryx2_cxx/impl/common/creation_lock.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error.hpp"
 #include "rmw_iceoryx2_cxx/impl/middleware/iceoryx2.hpp"
+#include "rmw_iceoryx2_cxx/impl/qos/qos.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/callback_thread.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/node.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/sample_registry.hpp"
@@ -79,13 +80,13 @@ public:
     /// @param[in] node The node that owns this client
     /// @param[in] service The name of the ROS service to call
     /// @param[in] type_support The service typesupport
-    /// @param[in] qos The QoS requested for this client
+    /// @param[in] qos The resolved QoS of this client
     Client(CreationLock,
            ::iox2::bb::Optional<ErrorType>& error,
            Node& node,
            const char* service,
            const rosidl_service_type_support_t* type_support,
-           const rmw_qos_profile_t& qos);
+           const Qos& qos);
     Client(Client&&) = delete;
     auto operator=(Client&&) -> Client& = delete;
 
@@ -105,9 +106,9 @@ public:
     /// @return The service name as string
     auto service_name() const -> const std::string&;
 
-    /// @brief Get the QoS requested for this client
+    /// @brief Get the resolved QoS of this client
     /// @return Reference to the QoS
-    auto qos() const -> const rmw_qos_profile_t&;
+    auto qos() const -> const Qos&;
 
     /// @brief Check whether a server is available for the service
     /// @return True if at least one server exists
@@ -171,7 +172,7 @@ private:
     const std::string m_service;
     const rosidl_service_type_support_t* const m_typesupport;
     const std::string m_service_name;
-    const rmw_qos_profile_t m_qos;
+    const Qos m_qos;
     const uint64_t m_unserialized_request_size;
     const bool m_is_request_self_contained;
     const bool m_is_response_self_contained;

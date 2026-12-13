@@ -95,4 +95,20 @@ TEST_F(RmwServiceTest, reports_the_requested_qos) {
     EXPECT_EQ(response_qos.reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
 }
 
+TEST_F(RmwServiceTest, resolves_the_system_default_qos) {
+    auto* service = create_service<BasicTypes>(create_test_topic(), rmw_qos_profile_system_default);
+    RMW_ASSERT_NE(service, nullptr);
+
+    for (auto* get_actual_qos :
+         {&rmw_service_request_subscription_get_actual_qos, &rmw_service_response_publisher_get_actual_qos}) {
+        rmw_qos_profile_t qos = {};
+        ASSERT_RMW_OK(get_actual_qos(service, &qos));
+        EXPECT_EQ(qos.history, RMW_QOS_POLICY_HISTORY_KEEP_LAST);
+        EXPECT_NE(qos.depth, RMW_QOS_POLICY_DEPTH_SYSTEM_DEFAULT);
+        EXPECT_EQ(qos.reliability, RMW_QOS_POLICY_RELIABILITY_RELIABLE);
+        EXPECT_EQ(qos.durability, RMW_QOS_POLICY_DURABILITY_VOLATILE);
+        EXPECT_EQ(qos.liveliness, RMW_QOS_POLICY_LIVELINESS_AUTOMATIC);
+    }
+}
+
 } // namespace

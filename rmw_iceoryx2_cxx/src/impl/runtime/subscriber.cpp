@@ -95,7 +95,7 @@ Subscriber::Subscriber(CreationLock,
     auto iox2_port_name = port_name::encode(m_qos);
     if (!iox2_port_name.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));
-        error.emplace(ErrorType::SUBSCRIBER_CREATION_FAILURE);
+        error.emplace(ErrorType::PORT_NAME_CREATION_FAILURE);
         return;
     }
     auto iox2_subscriber = iox2_pubsub_service.value()

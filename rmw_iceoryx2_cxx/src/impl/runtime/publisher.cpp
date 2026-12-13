@@ -83,7 +83,7 @@ Publisher::Publisher(CreationLock,
     auto iox2_port_name = port_name::encode(m_qos);
     if (!iox2_port_name.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));
-        error.emplace(ErrorType::PUBLISHER_CREATION_FAILURE);
+        error.emplace(ErrorType::PORT_NAME_CREATION_FAILURE);
         return;
     }
 
