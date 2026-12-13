@@ -155,7 +155,11 @@ void CallbackThread::synchronize(std::unique_lock<std::mutex>& lock) {
 }
 
 void CallbackThread::run() {
-    auto result = m_waitset->wait_and_process([this](auto attachment_id) { return on_event(attachment_id); });
+    auto on_wake_up = [this](auto attachment_id) { return on_event(attachment_id); };
+    auto result = m_waitset->wait_and_process(on_wake_up);
+    while (result.has_value() && result.value() != ::iox2::WaitSetRunResult::StopRequest) {
+        result = m_waitset->wait_and_process(on_wake_up);
+    }
     if (!result.has_value()) {
         RMW_IOX2_LOG_ERROR("the callback thread stopped: %s", ::iox2::bb::into<const char*>(result.error()));
         std::lock_guard<std::mutex> lock{m_mutex};
