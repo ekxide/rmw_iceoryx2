@@ -123,6 +123,18 @@ struct TypeHash
     RMW_PUBLIC static auto decode(const char* str) -> ::iox2::bb::Optional<rosidl_type_hash_t>;
 };
 
+/// Descriptor for the `ros.node` attributes carrying the name, namespace and
+/// enclave of a node.
+struct NodeIdentity
+{
+    static constexpr char KEY_NAME[] = "ros.node.name";
+    static constexpr char KEY_NAMESPACE[] = "ros.node.namespace";
+    static constexpr char KEY_ENCLAVE[] = "ros.node.enclave";
+
+    RMW_PUBLIC static auto encode(const char* name, const char* node_namespace, const char* enclave)
+        -> ::iox2::bb::Optional<::iox2::AttributeSpecifier>;
+};
+
 /// Invoke `callback(const char*)` with the raw value stored under `key`, if
 /// present. The pointer is valid only for the duration of the call. Does
 /// nothing when `key` is absent or its key form cannot be constructed.

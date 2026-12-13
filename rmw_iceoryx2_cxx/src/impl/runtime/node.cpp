@@ -9,6 +9,8 @@
 
 #include "rmw_iceoryx2_cxx/impl/runtime/node.hpp"
 
+#include "iox2/bb/into.hpp"
+#include "rmw_iceoryx2_cxx/impl/common/attributes.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/create.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
@@ -25,6 +27,7 @@ Node::Node(CreationLock,
     : m_context{context}
     , m_name{name} {
     using ::rmw::iox2::create_in_place;
+    namespace attributes = rmw::iox2::attributes;
     namespace names = rmw::iox2::names;
 
     if (auto result = create_in_place<Iceoryx2>(
@@ -41,6 +44,27 @@ Node::Node(CreationLock,
         error.emplace(ErrorType::GRAPH_GUARD_CONDITION_CREATION_FAILURE);
         return;
     }
+
+    auto identity = attributes::NodeIdentity::encode(name, node_namespace, enclave);
+    if (!identity.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG("failed to define the node identity attributes on AttributeSpecifier");
+        error.emplace(ErrorType::IDENTITY_CREATION_FAILURE);
+        return;
+    }
+    auto identity_service =
+        m_iox2.value()
+            .service_builder<Iceoryx2::ServiceType::Ipc>(names::node_identity(m_iox2.value().ipc().id()))
+            .event()
+            .max_notifiers(1)
+            .max_listeners(1)
+            .max_nodes(1)
+            .create_with_attributes(identity.value());
+    if (!identity_service.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(identity_service.error()));
+        error.emplace(ErrorType::IDENTITY_CREATION_FAILURE);
+        return;
+    }
+    m_identity.emplace(std::move(identity_service.value()));
 }
 
 auto Node::name() const -> const std::string& {

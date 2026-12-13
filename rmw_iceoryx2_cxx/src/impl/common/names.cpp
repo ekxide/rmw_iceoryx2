@@ -9,6 +9,7 @@
 
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 
+
 #include <cstring>
 
 #include <unistd.h>
@@ -30,6 +31,10 @@ std::string node(const uint32_t context_id, const char* name, const char* node_n
         full_name += std::string("?enclave=") + enclave;
     }
     return full_name;
+}
+
+std::string node_identity(const ::iox2::UniqueNodeId& node_id) {
+    return "ros2://nodes/" + std::to_string(node_id.value_high()) + "/" + std::to_string(node_id.value_low());
 }
 
 std::string topic(const char* topic, const std::string& type) {

@@ -10,6 +10,7 @@
 #ifndef RMW_IOX2_SERVICE_NAMES_HPP_
 #define RMW_IOX2_SERVICE_NAMES_HPP_
 
+#include "iox2/unique_node_id.hpp"
 #include "rmw/visibility_control.h"
 
 #include <cstdint>
@@ -25,6 +26,9 @@ std::string context(const uint32_t context_id);
 
 RMW_PUBLIC
 std::string node(const uint32_t context_id, const char* name, const char* node_namespace, const char* enclave = "/");
+
+RMW_PUBLIC
+std::string node_identity(const ::iox2::UniqueNodeId& node_id);
 
 RMW_PUBLIC
 std::string topic(const char* topic, const std::string& type);
