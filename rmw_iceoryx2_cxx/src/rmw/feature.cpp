@@ -10,6 +10,6 @@
 #include "rmw/features.h"
 
 bool rmw_feature_supported(rmw_feature_t rmw_feature) {
-    static_cast<void>(rmw_feature);
-    return false;
+    return rmw_feature == RMW_FEATURE_MESSAGE_INFO_PUBLICATION_SEQUENCE_NUMBER
+           || rmw_feature == RMW_FEATURE_MESSAGE_INFO_RECEPTION_SEQUENCE_NUMBER;
 }

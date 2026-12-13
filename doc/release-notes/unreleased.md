@@ -31,6 +31,7 @@
 * Implement the new message, request and response callbacks used by events executors [#106](https://github.com/ekxide/rmw_iceoryx2/issues/106)
 * Keep the ROS domains apart [#136](https://github.com/ekxide/rmw_iceoryx2/issues/136)
 * Fill the reception sequence number of the message info [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
+* Report the publication and reception sequence number features as supported [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
 
 ### Bugfixes
 

@@ -181,6 +181,7 @@ if(BUILD_TESTING)
     test/test_rmw_callbacks.cpp
     test/test_rmw_client.cpp
     test/test_rmw_event.cpp
+    test/test_rmw_feature.cpp
     test/test_rmw_gid.cpp
     test/test_rmw_graph.cpp
     test/test_rmw_guard_condition.cpp
