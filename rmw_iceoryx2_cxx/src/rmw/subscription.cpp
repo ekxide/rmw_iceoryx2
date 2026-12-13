@@ -20,12 +20,12 @@
 #include "rmw_iceoryx2_cxx/impl/common/ensure.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/log.hpp"
-#include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/middleware/iceoryx2.hpp"
 #include "rmw_iceoryx2_cxx/impl/qos/diagnostics.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/context.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/subscriber.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/topic.hpp"
 #include "rmw_iceoryx2_cxx/rmw/node.hpp"
 
 namespace
@@ -308,9 +308,10 @@ rmw_subscription_t* rmw_create_subscription(const rmw_node_t* rmw_node,
 
         if (!construct_result.has_value()) {
             if (construct_result.error() == SubscriberImpl::ErrorType::QOS_INCOMPATIBLE) {
-                auto service_details =
-                    node_data.value()->node.value().iox2().lookup_service<Iceoryx2::ServiceType::Ipc>(
-                        ::rmw::iox2::names::topic(topic_name), Iceoryx2::MessagingPattern::PublishSubscribe);
+                auto& iox2 = node_data.value()->node.value().iox2();
+                auto service_details = iox2.lookup_service<Iceoryx2::ServiceType::Ipc>(
+                    ::rmw::iox2::topic_service_name(iox2, topic_name, ::rmw::iox2::message_type_name(type_support)),
+                    Iceoryx2::MessagingPattern::PublishSubscribe);
                 if (!service_details.has_value()) {
                     RMW_IOX2_CHAIN_ERROR_MSG_WITH_FORMAT_STRING(
                         "QoS mismatch on '%s' (failed to look up service details)", topic_name);

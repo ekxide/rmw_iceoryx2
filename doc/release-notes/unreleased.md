@@ -66,6 +66,7 @@
 * Open a request-response service that another process created with smaller limits [#143](https://github.com/ekxide/rmw_iceoryx2/issues/143)
 * Leave no error behind after creating a publisher or subscription with C type support [#151](https://github.com/ekxide/rmw_iceoryx2/issues/151)
 * Report the QoS of each publisher and subscription in the endpoint info [#152](https://github.com/ekxide/rmw_iceoryx2/issues/152)
+* Create publishers and subscriptions on a topic that already has another type [#154](https://github.com/ekxide/rmw_iceoryx2/issues/154)
 * Publish messages that are not self-contained and serialized messages from several threads on one publisher [#156](https://github.com/ekxide/rmw_iceoryx2/issues/156)
 * Return an error instead of crashing when a message is borrowed or published while all loans of the publisher are in use [#156](https://github.com/ekxide/rmw_iceoryx2/issues/156)
 * Copy init options that have no enclave, and give each copy its own security and discovery options [#157](https://github.com/ekxide/rmw_iceoryx2/issues/157)

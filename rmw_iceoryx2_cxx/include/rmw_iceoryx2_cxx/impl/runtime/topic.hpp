@@ -41,6 +41,13 @@ RMW_PUBLIC auto open_or_create_topic(Node& node,
                                      const rosidl_message_type_support_t* type_support,
                                      Qos& qos) -> ::iox2::bb::Expected<TopicService, TopicError>;
 
+/// @brief The name of the service that carries a type on a topic
+/// @param[in] iox2 The iceoryx2 instance used for the lookup
+/// @param[in] topic The ROS topic name
+/// @param[in] type The ROS type name of the messages
+/// @return The plain topic service name, or the typed one when the topic already has another type
+RMW_PUBLIC auto topic_service_name(Iceoryx2& iox2, const char* topic, const std::string& type) -> std::string;
+
 } // namespace rmw::iox2
 
 #endif // RMW_IOX2_RUNTIME_TOPIC_HPP_

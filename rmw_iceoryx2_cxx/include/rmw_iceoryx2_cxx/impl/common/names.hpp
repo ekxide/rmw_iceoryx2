@@ -18,6 +18,8 @@
 namespace rmw::iox2::names
 {
 
+constexpr const char* TYPE_MARKER = "?type=";
+
 RMW_PUBLIC
 std::string context(const uint32_t context_id);
 
@@ -26,6 +28,9 @@ std::string node(const uint32_t context_id, const char* name, const char* node_n
 
 RMW_PUBLIC
 std::string topic(const char* topic);
+
+RMW_PUBLIC
+std::string topic(const char* topic, const std::string& type);
 
 RMW_PUBLIC
 std::string graph();
