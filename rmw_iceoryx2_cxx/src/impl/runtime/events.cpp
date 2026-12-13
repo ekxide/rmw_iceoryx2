@@ -85,6 +85,10 @@ auto Events::take(rmw_event_type_t event_type, void* event_info) -> bool {
     case RMW_EVENT_OFFERED_QOS_INCOMPATIBLE:
         *static_cast<rmw_qos_incompatible_event_status_t*>(event_info) = {};
         return true;
+    case RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE:
+    case RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE:
+        *static_cast<rmw_incompatible_type_status_t*>(event_info) = {};
+        return true;
     case RMW_EVENT_MESSAGE_LOST: {
         auto& status = *static_cast<rmw_message_lost_status_t*>(event_info);
         status.total_count = m_lost;

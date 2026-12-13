@@ -130,8 +130,8 @@ INSTANTIATE_TEST_SUITE_P(
                       EventTypeSupport{"requested_deadline_missed", RMW_EVENT_REQUESTED_DEADLINE_MISSED, false},
                       EventTypeSupport{"offered_deadline_missed", RMW_EVENT_OFFERED_DEADLINE_MISSED, false},
                       EventTypeSupport{
-                          "subscription_incompatible_type", RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE, false},
-                      EventTypeSupport{"publisher_incompatible_type", RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE, false},
+                          "subscription_incompatible_type", RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE, true},
+                      EventTypeSupport{"publisher_incompatible_type", RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE, true},
                       EventTypeSupport{"invalid", RMW_EVENT_INVALID, false}),
     [](const auto& info) { return std::string{info.param.name}; });
 
@@ -439,7 +439,15 @@ INSTANTIATE_TEST_SUITE_P(
                       NewEventType{"message_lost",
                                    RMW_EVENT_MESSAGE_LOST,
                                    Endpoint::SUBSCRIPTION,
-                                   expect_a_zero_status<rmw_message_lost_status_t>}),
+                                   expect_a_zero_status<rmw_message_lost_status_t>},
+                      NewEventType{"subscription_incompatible_type",
+                                   RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE,
+                                   Endpoint::SUBSCRIPTION,
+                                   expect_a_zero_status<rmw_incompatible_type_status_t>},
+                      NewEventType{"publisher_incompatible_type",
+                                   RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE,
+                                   Endpoint::PUBLISHER,
+                                   expect_a_zero_status<rmw_incompatible_type_status_t>}),
     [](const auto& info) { return std::string{info.param.name}; });
 
 class RmwMessageLostTest : public RmwEventTest

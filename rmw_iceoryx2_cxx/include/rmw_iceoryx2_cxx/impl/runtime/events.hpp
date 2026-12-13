@@ -16,6 +16,7 @@
 #include "rmw/event.h"
 #include "rmw/event_callback_type.h"
 #include "rmw/events_statuses/incompatible_qos.h"
+#include "rmw/events_statuses/incompatible_type.h"
 #include "rmw/events_statuses/matched.h"
 #include "rmw/events_statuses/message_lost.h"
 #include "rmw/visibility_control.h"
