@@ -104,6 +104,18 @@ auto find_introspection(const rosidl_message_type_support_t* type_support) -> In
     return view;
 }
 
+template <typename TypeSupport>
+auto type_hash(const TypeSupport* type_support) -> ::iox2::bb::Optional<rosidl_type_hash_t> {
+    if (type_support == nullptr || type_support->get_type_hash_func == nullptr) {
+        return ::iox2::bb::NULLOPT;
+    }
+    const rosidl_type_hash_t* hash = type_support->get_type_hash_func(type_support);
+    if (hash == nullptr) {
+        return ::iox2::bb::NULLOPT;
+    }
+    return *hash;
+}
+
 } // namespace
 
 // Public API --------------------------------------------------------------
@@ -166,14 +178,11 @@ auto message_type_name(const rosidl_message_type_support_t* type_support) -> std
 }
 
 auto message_type_hash(const rosidl_message_type_support_t* type_support) -> ::iox2::bb::Optional<rosidl_type_hash_t> {
-    if (type_support == nullptr || type_support->get_type_hash_func == nullptr) {
-        return ::iox2::bb::NULLOPT;
-    }
-    const rosidl_type_hash_t* hash = type_support->get_type_hash_func(type_support);
-    if (hash == nullptr) {
-        return ::iox2::bb::NULLOPT;
-    }
-    return *hash;
+    return type_hash(type_support);
+}
+
+auto service_type_hash(const rosidl_service_type_support_t* type_support) -> ::iox2::bb::Optional<rosidl_type_hash_t> {
+    return type_hash(type_support);
 }
 
 auto serialized_message_size(const void* ros_message, const rosidl_message_type_support_t* type_support) -> size_t {

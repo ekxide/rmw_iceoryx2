@@ -17,6 +17,7 @@
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/message_info_header.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/payload_layout.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/service.hpp"
 
 #include <algorithm>
 
@@ -45,16 +46,16 @@ Client::Client(CreationLock,
     }
 
     const auto& options = node.context().options();
-
-    auto iox2_service = node.iox2().open_or_create_request_response_service<Payload, UserHeader>(
-        iox2_service_name.value(),
-        ::rmw::iox2::payload_type_details(m_typesupport->request_typesupport),
-        ::rmw::iox2::payload_type_details(m_typesupport->response_typesupport),
-        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)));
-
+    auto iox2_service = open_or_create_service(node, iox2_service_name.value(), m_typesupport);
     if (!iox2_service.has_value()) {
-        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service.error()));
-        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        switch (iox2_service.error()) {
+        case ServiceError::SERVICE_CREATION_FAILURE:
+            error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+            break;
+        case ServiceError::ATTRIBUTE_DEFINITION_FAILURE:
+            error.emplace(ErrorType::ATTRIBUTE_DEFINITION_FAILURE);
+            break;
+        }
         return;
     }
 

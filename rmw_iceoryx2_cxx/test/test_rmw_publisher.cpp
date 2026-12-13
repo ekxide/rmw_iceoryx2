@@ -63,6 +63,13 @@ TEST_F(RmwPublisherTest, create_with_c_type_support_leaves_no_error_behind) {
     EXPECT_FALSE(rcutils_error_is_set()) << rcutils_get_error_string().str;
 }
 
+TEST_F(RmwPublisherTest, rejects_a_type_support_without_a_type_hash) {
+    auto type_support = *test_type_support<Defaults>();
+    type_support.get_type_hash_func = nullptr;
+    EXPECT_EQ(create_publisher(&type_support, create_test_topic()), nullptr);
+    rcutils_reset_error();
+}
+
 // ---------------------------------------------------------------------------
 // get_actual_qos
 // ---------------------------------------------------------------------------

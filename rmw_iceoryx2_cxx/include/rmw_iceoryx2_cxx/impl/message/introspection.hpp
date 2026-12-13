@@ -12,6 +12,7 @@
 
 #include "iox2/bb/optional.hpp"
 #include "rmw/visibility_control.h"
+#include "rosidl_runtime_c/service_type_support_struct.h"
 #include "rosidl_runtime_c/type_hash.h"
 #include "rosidl_typesupport_cpp/message_type_support.hpp"
 
@@ -34,6 +35,11 @@ RMW_PUBLIC auto message_type_name(const rosidl_message_type_support_t* type_supp
 /// @brief The REP-2011 type hash from the typesupport, or `nullopt` if it does
 ///        not provide one.
 RMW_PUBLIC auto message_type_hash(const rosidl_message_type_support_t* type_support)
+    -> ::iox2::bb::Optional<rosidl_type_hash_t>;
+
+/// @brief The REP-2011 type hash of the service from the typesupport, or `nullopt` if it does
+///        not provide one.
+RMW_PUBLIC auto service_type_hash(const rosidl_service_type_support_t* type_support)
     -> ::iox2::bb::Optional<rosidl_type_hash_t>;
 
 /// @brief The size of the encapsulation header in front of every CDR payload.
