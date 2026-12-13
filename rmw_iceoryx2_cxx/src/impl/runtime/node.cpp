@@ -31,7 +31,7 @@ Node::Node(CreationLock,
     namespace names = rmw::iox2::names;
 
     if (auto result = create_in_place<Iceoryx2>(
-            m_iox2, names::node(context.id(), name, node_namespace, enclave), context.iox2().ipc().config().to_owned());
+            m_iox2, names::node(context.id(), name, node_namespace), context.iox2().ipc().config().to_owned());
         !result.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to create Handle");
         error.emplace(ErrorType::HANDLE_CREATION_FAILURE);

@@ -10,8 +10,6 @@
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 
 
-#include <cstring>
-
 #include <unistd.h>
 
 namespace rmw::iox2::names
@@ -21,16 +19,13 @@ std::string context(const uint32_t context_id) {
     return "ros2://context/" + std::to_string(context_id);
 }
 
-std::string node(const uint32_t context_id, const char* name, const char* node_namespace, const char* enclave) {
+std::string node(const uint32_t context_id, const char* name, const char* node_namespace) {
     auto full_name = "ros2://context/" + std::to_string(context_id) + "/nodes/";
     if (node_namespace && node_namespace[0] != '\0') {
         full_name += std::string(node_namespace) + "/";
     }
     full_name += std::string(name);
-    if (enclave && enclave[0] != '\0' && std::strcmp(enclave, "/") != 0) {
-        full_name += std::string("?enclave=") + enclave;
-    }
-    return full_name;
+    return full_name.substr(0, IOX2_NODE_NAME_LENGTH);
 }
 
 std::string node_identity(const ::iox2::UniqueNodeId& node_id) {

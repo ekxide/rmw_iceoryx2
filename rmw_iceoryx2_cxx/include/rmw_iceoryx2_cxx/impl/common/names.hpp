@@ -25,7 +25,7 @@ RMW_PUBLIC
 std::string context(const uint32_t context_id);
 
 RMW_PUBLIC
-std::string node(const uint32_t context_id, const char* name, const char* node_namespace, const char* enclave = "/");
+std::string node(const uint32_t context_id, const char* name, const char* node_namespace);
 
 RMW_PUBLIC
 std::string node_identity(const ::iox2::UniqueNodeId& node_id);
