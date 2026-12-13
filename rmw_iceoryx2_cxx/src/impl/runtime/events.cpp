@@ -33,9 +33,16 @@ Events::Events(Iceoryx2& iox2, std::shared_ptr<GraphChangeHandler> graph_change_
     , m_list_matched{std::move(list_matched)} {
 }
 
-auto Events::listen() -> ::iox2::bb::Expected<void, ErrorType> {
+auto Events::listens_to_graph(rmw_event_type_t event_type) -> bool {
+    return event_type == RMW_EVENT_PUBLICATION_MATCHED || event_type == RMW_EVENT_SUBSCRIPTION_MATCHED;
+}
+
+auto Events::listen(rmw_event_type_t event_type) -> ::iox2::bb::Expected<void, ErrorType> {
     using ::iox2::bb::err;
 
+    if (!listens_to_graph(event_type)) {
+        return {};
+    }
     std::lock_guard<std::mutex> lock{m_mutex};
     if (m_graph_guard_condition.has_value()) {
         return {};
@@ -71,6 +78,10 @@ auto Events::take(rmw_event_type_t event_type, void* event_info) -> bool {
         m_taken = m_matched;
         return true;
     }
+    case RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE:
+    case RMW_EVENT_OFFERED_QOS_INCOMPATIBLE:
+        *static_cast<rmw_qos_incompatible_event_status_t*>(event_info) = {};
+        return true;
     default:
         return false;
     }

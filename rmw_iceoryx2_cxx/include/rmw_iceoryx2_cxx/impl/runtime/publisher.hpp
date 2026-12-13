@@ -84,9 +84,10 @@ public:
               const rosidl_message_type_support_t* type_support,
               const Qos& qos);
 
-    /// @brief Get the events of this publisher, which listen to the graph from the first call
+    /// @brief Get the events of this publisher, which listen to the graph from the first event type that needs it
+    /// @param[in] event_type The event type
     /// @return The events or the error of creating them
-    auto events() -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
+    auto events(rmw_event_type_t event_type) -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
 
     /// @brief Get the unique identifier of this publisher
     /// @return The unique id or empty optional if failing to retrieve it from iceoryx2
