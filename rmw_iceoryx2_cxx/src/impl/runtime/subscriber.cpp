@@ -204,6 +204,8 @@ auto Subscriber::take_copy(void* dest) -> ::iox2::bb::Expected<::iox2::bb::Optio
     using ::iox2::bb::err;
     using ::iox2::bb::Optional;
 
+    std::lock_guard<std::mutex> lock{m_mutex};
+
     auto result = receive_next();
     if (!result.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(result.error()));
@@ -224,7 +226,8 @@ auto Subscriber::take_copy(void* dest) -> ::iox2::bb::Expected<::iox2::bb::Optio
 
     auto payload = sample.value().payload();
     std::memcpy(dest, payload.data(), payload.number_of_bytes());
-    return Optional<SampleInfo>(SampleInfo{sample.value().user_header(), origin_bytes.value()});
+    return Optional<SampleInfo>(
+        SampleInfo{sample.value().user_header(), origin_bytes.value(), ++m_reception_sequence_number});
 }
 
 auto Subscriber::take_loan() -> ::iox2::bb::Expected<::iox2::bb::Optional<SubscriberLoan>, ErrorType> {
@@ -252,7 +255,7 @@ auto Subscriber::take_loan() -> ::iox2::bb::Expected<::iox2::bb::Optional<Subscr
         // const_cast required because of the RMW API.
         auto* data = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(sample->payload().data()));
         auto number_of_bytes = sample->payload().number_of_bytes();
-        auto message_info = SampleInfo{sample->user_header(), origin_bytes.value()};
+        auto message_info = SampleInfo{sample->user_header(), origin_bytes.value(), ++m_reception_sequence_number};
         m_registry.store(std::move(sample.value()));
 
         return Optional<SubscriberLoan>(SubscriberLoan{data, number_of_bytes, message_info});

@@ -761,6 +761,107 @@ TEST_F(RmwPublishSubscribeTest, take_with_info_publication_sequence_number_incre
     free(recv_payload);
 }
 
+TEST_F(RmwPublishSubscribeTest, reception_sequence_number_counts_every_taken_message) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+
+    constexpr uint64_t NUM_MESSAGES = 4;
+    constexpr uint64_t SECOND_MESSAGE = 2;
+    constexpr uint64_t THIRD_MESSAGE = 3;
+    constexpr uint64_t FOURTH_MESSAGE = 4;
+
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+    auto* subscription = create_default_subscriber<Defaults>(create_test_topic());
+    ASSERT_NE(subscription, nullptr);
+
+    Defaults payload{};
+    bool taken{true};
+    rmw_message_info_t message_info = rmw_get_zero_initialized_message_info();
+    ASSERT_RMW_OK(rmw_take_with_info(subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_FALSE(taken);
+
+    for (uint64_t i = 0; i < NUM_MESSAGES; ++i) {
+        ASSERT_RMW_OK(rmw_publish(publisher, &payload, nullptr));
+    }
+
+    ASSERT_RMW_OK(rmw_take(subscription, &payload, &taken, nullptr));
+    ASSERT_TRUE(taken);
+
+    ASSERT_RMW_OK(rmw_take_with_info(subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, SECOND_MESSAGE);
+
+    void* loan = nullptr;
+    ASSERT_RMW_OK(rmw_take_loaned_message_with_info(subscription, &loan, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, THIRD_MESSAGE);
+    ASSERT_RMW_OK(rmw_return_loaned_message_from_subscription(subscription, loan));
+
+    rmw_serialized_message_t serialized{};
+    ASSERT_RMW_OK(rmw_serialized_message_init(&serialized, 0, &test_allocator()));
+    ASSERT_RMW_OK(rmw_take_serialized_message_with_info(subscription, &serialized, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, FOURTH_MESSAGE);
+    ASSERT_RMW_OK(rmw_serialized_message_fini(&serialized));
+}
+
+TEST_F(RmwPublishSubscribeTest, reception_sequence_number_counts_every_taken_non_self_contained_message) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    constexpr uint64_t FIRST_MESSAGE = 1;
+    constexpr uint64_t SECOND_MESSAGE = 2;
+
+    auto* publisher = create_default_publisher<Strings>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+    auto* subscription = create_default_subscriber<Strings>(create_test_topic());
+    ASSERT_NE(subscription, nullptr);
+
+    Strings payload{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &payload, nullptr));
+    ASSERT_RMW_OK(rmw_publish(publisher, &payload, nullptr));
+
+    bool taken{false};
+    rmw_message_info_t message_info = rmw_get_zero_initialized_message_info();
+    ASSERT_RMW_OK(rmw_take_with_info(subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, FIRST_MESSAGE);
+
+    rmw_serialized_message_t serialized{};
+    ASSERT_RMW_OK(rmw_serialized_message_init(&serialized, 0, &test_allocator()));
+    ASSERT_RMW_OK(rmw_take_serialized_message_with_info(subscription, &serialized, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, SECOND_MESSAGE);
+    ASSERT_RMW_OK(rmw_serialized_message_fini(&serialized));
+}
+
+TEST_F(RmwPublishSubscribeTest, reception_sequence_number_is_per_subscription_and_not_per_publisher) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+
+    constexpr uint64_t FIRST_MESSAGE = 1;
+    constexpr uint64_t SECOND_MESSAGE = 2;
+
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+    auto* first_subscription = create_default_subscriber<Defaults>(create_test_topic());
+    ASSERT_NE(first_subscription, nullptr);
+    Defaults payload{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &payload, nullptr));
+    auto* second_subscription = create_default_subscriber<Defaults>(create_test_topic());
+    ASSERT_NE(second_subscription, nullptr);
+    ASSERT_RMW_OK(rmw_publish(publisher, &payload, nullptr));
+
+    bool taken{false};
+    rmw_message_info_t message_info = rmw_get_zero_initialized_message_info();
+    ASSERT_RMW_OK(rmw_take_with_info(first_subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_RMW_OK(rmw_take_with_info(first_subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, SECOND_MESSAGE);
+
+    ASSERT_RMW_OK(rmw_take_with_info(second_subscription, &payload, &taken, &message_info, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(message_info.reception_sequence_number, FIRST_MESSAGE);
+}
+
 // ---------------------------------------------------------------------------
 // Concurrent calls
 // ---------------------------------------------------------------------------

@@ -44,6 +44,7 @@ struct SampleInfo
 {
     ::rmw_iceoryx2_interoperability::MessageInfoHeader header;
     ::iox2::RawIdType publisher_id;
+    uint64_t reception_sequence_number;
 };
 
 struct SubscriberLoan
@@ -170,6 +171,7 @@ private:
     ::iox2::bb::Optional<CallbackThread::Registration> m_callback;
     std::mutex m_mutex;
     IceoryxSampleRegistry m_registry;
+    uint64_t m_reception_sequence_number{0};
     ::iox2::bb::Optional<::rmw_iceoryx2_interoperability::ContextId> m_context_id;
     Events m_events;
 };
