@@ -39,6 +39,7 @@
 #include <map>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -92,6 +93,19 @@ protected:
             }
         }
         return nullptr;
+    }
+
+    std::vector<std::string> types_of_topic(const rmw_names_and_types_t& names_and_types, const std::string& topic) {
+        std::vector<std::string> types{};
+        for (size_t i = 0; i < names_and_types.names.size; ++i) {
+            if (topic == names_and_types.names.data[i]) {
+                for (size_t j = 0; j < names_and_types.types[i].size; ++j) {
+                    types.emplace_back(names_and_types.types[i].data[j]);
+                }
+                break;
+            }
+        }
+        return types;
     }
 
     bool gid_is_nonzero(const uint8_t (&gid)[RMW_GID_STORAGE_SIZE]) {
@@ -477,6 +491,41 @@ TEST_F(RmwGraphTest, can_get_topic_names_and_types) {
     EXPECT_STREQ(first_type_of_topic(topic_names_and_types, test_topic_c.c_str()), expected_type);
 
     ASSERT_RMW_OK(rmw_names_and_types_fini(&topic_names_and_types));
+}
+
+TEST_F(RmwGraphTest, lists_every_type_of_a_topic_under_one_name) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+    const std::vector<std::string> types{"rmw_iceoryx2_cxx_test_msgs/msg/Defaults",
+                                         "rmw_iceoryx2_cxx_test_msgs/msg/Strings"};
+
+    auto topic = create_test_topic("/TwoTypes");
+    ASSERT_NE(create_default_publisher<Defaults>(topic), nullptr);
+    ASSERT_NE(create_default_publisher<Strings>(topic), nullptr);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto names_and_types = rmw_get_zero_initialized_names_and_types();
+    ASSERT_RMW_OK(rmw_get_topic_names_and_types(test_node(), &allocator, false, &names_and_types));
+    EXPECT_EQ(types_of_topic(names_and_types, topic), types);
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+
+    ASSERT_RMW_OK(rmw_get_publisher_names_and_types_by_node(
+        test_node(), &allocator, test_node()->name, test_node()->namespace_, false, &names_and_types));
+    EXPECT_EQ(types_of_topic(names_and_types, topic), types);
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+
+    size_t count{};
+    ASSERT_RMW_OK(rmw_count_publishers(test_node(), topic.c_str(), &count));
+    EXPECT_EQ(count, types.size());
+
+    auto info = rmw_get_zero_initialized_topic_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_publishers_info_by_topic(test_node(), &allocator, topic.c_str(), false, &info));
+    std::vector<std::string> info_types{};
+    for (size_t i = 0; i < info.size; ++i) {
+        info_types.emplace_back(info.info_array[i].topic_type);
+    }
+    EXPECT_EQ(info_types, types);
+    ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&info, &allocator));
 }
 
 TEST_F(RmwGraphTest, counts_a_subscription_of_another_type_on_a_topic) {
