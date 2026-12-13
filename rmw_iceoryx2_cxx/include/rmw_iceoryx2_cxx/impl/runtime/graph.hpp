@@ -11,6 +11,7 @@
 #define RMW_IOX2_RUNTIME_GRAPH_HPP_
 
 #include "iox2/bb/expected.hpp"
+#include "iox2/bb/optional.hpp"
 #include "iox2/unique_port_id.hpp"
 #include "rmw/visibility_control.h"
 #include "rmw_iceoryx2_cxx/impl/common/error.hpp"
@@ -83,6 +84,7 @@ struct ServiceEndpointInfo
     std::string node_namespace;
     std::string service_type;
     rosidl_type_hash_t type_hash;
+    ::iox2::bb::Optional<Qos> qos;
     std::array<uint8_t, ::iox2::UNIQUE_PORT_ID_LENGTH> gid;
 };
 

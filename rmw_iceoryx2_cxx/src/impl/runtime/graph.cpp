@@ -694,19 +694,25 @@ auto Graph::service_endpoints_info(const std::string& service, EndpointKind kind
     const auto& nodes = lookup.value();
 
     std::vector<ServiceEndpointInfo> result{};
-    auto add = [&](const ::iox2::UniqueNodeId& node_id, const ::iox2::bb::Optional<::iox2::RawIdType>& gid_bytes) {
+    auto add = [&](const ::iox2::UniqueNodeId& node_id,
+                   const ::iox2::bb::Optional<::iox2::RawIdType>& gid_bytes,
+                   ::iox2::PortNameView name) {
         auto owner = node_of(nodes, node_id);
-        result.push_back(ServiceEndpointInfo{
-            std::move(owner.node_name), std::move(owner.node_namespace), service_type, type_hash, gid_of(gid_bytes)});
+        result.push_back(ServiceEndpointInfo{std::move(owner.node_name),
+                                             std::move(owner.node_namespace),
+                                             service_type,
+                                             type_hash,
+                                             port_name::decode(name),
+                                             gid_of(gid_bytes)});
     };
     if (kind == EndpointKind::SERVER) {
         port_factory.dynamic_config().list_servers([&add](auto view) {
-            add(view.node_id(), view.server_id().bytes());
+            add(view.node_id(), view.server_id().bytes(), view.server_name());
             return CallbackProgression::Continue;
         });
     } else {
         port_factory.dynamic_config().list_clients([&add](auto view) {
-            add(view.node_id(), view.client_id().bytes());
+            add(view.node_id(), view.client_id().bytes(), view.client_name());
             return CallbackProgression::Continue;
         });
     }
