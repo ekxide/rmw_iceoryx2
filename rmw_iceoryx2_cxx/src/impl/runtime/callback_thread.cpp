@@ -155,12 +155,20 @@ void CallbackThread::synchronize(std::unique_lock<std::mutex>& lock) {
 }
 
 void CallbackThread::run() {
-    auto result = m_waitset->wait_and_process([this](auto attachment_id) { return on_event(attachment_id); });
-    if (!result.has_value()) {
-        RMW_IOX2_LOG_ERROR("the callback thread stopped: %s", ::iox2::bb::into<const char*>(result.error()));
-        std::lock_guard<std::mutex> lock{m_mutex};
-        m_stop = true;
-        m_changes_applied.notify_all();
+    auto on_wake_up = [this](auto attachment_id) { return on_event(attachment_id); };
+    while (true) {
+        auto result = m_waitset->wait_and_process(on_wake_up);
+        if (!result.has_value()) {
+            RMW_IOX2_LOG_ERROR("the callback thread stopped: %s", ::iox2::bb::into<const char*>(result.error()));
+            std::lock_guard<std::mutex> lock{m_mutex};
+            m_stop = true;
+            m_changes_applied.notify_all();
+            break;
+        }
+        if (result.value() == ::iox2::WaitSetRunResult::StopRequest) {
+            break;
+        }
+        // Ignore interruption via signals. The client library handles them and will coordinate the stop.
     }
 }
 
