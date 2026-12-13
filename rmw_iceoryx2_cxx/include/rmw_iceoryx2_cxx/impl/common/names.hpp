@@ -33,6 +33,9 @@ RMW_PUBLIC
 std::string topic(const char* topic, const std::string& type);
 
 RMW_PUBLIC
+std::string topic_types(const char* topic);
+
+RMW_PUBLIC
 std::string graph();
 
 RMW_PUBLIC

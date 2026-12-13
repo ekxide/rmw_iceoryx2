@@ -67,6 +67,13 @@ Publisher::Publisher(CreationLock,
         return;
     }
 
+    auto type_marker = open_type_marker(node, topic, m_service_name);
+    if (!type_marker.has_value()) {
+        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        return;
+    }
+    m_type_marker = std::move(type_marker.value());
+
     auto iox2_port_name = port_name::encode(m_qos);
     if (!iox2_port_name.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));

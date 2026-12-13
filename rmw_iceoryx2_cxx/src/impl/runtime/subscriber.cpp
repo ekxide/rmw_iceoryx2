@@ -63,6 +63,14 @@ Subscriber::Subscriber(CreationLock,
         }
         return;
     }
+
+    auto type_marker = open_type_marker(node, topic, m_service_name);
+    if (!type_marker.has_value()) {
+        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        return;
+    }
+    m_type_marker = std::move(type_marker.value());
+
     const uint64_t max_depth = iox2_pubsub_service->static_config().subscriber_max_buffer_size();
 
     uint64_t depth = max_depth;

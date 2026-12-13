@@ -30,6 +30,7 @@
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/rmw/node.hpp"
 
+#include <map>
 #include <vector>
 
 namespace
@@ -234,13 +235,18 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
 
 /// @brief Marshal discovered topics into an rmw names-and-types collection.
 /// @param[out] names_and_types Zero-initialized collection to populate.
-/// @param[in] topics The topics (name + single type) to copy in.
+/// @param[in] topics The topics to copy in, one entry per name and type.
 /// @param[in] allocator Allocator used for the collection and its strings.
 /// @return RMW_RET_OK on success, otherwise an appropriate error code.
 auto fill_names_and_types(rmw_names_and_types_t* names_and_types,
                           const std::vector<::rmw::iox2::TopicInfo>& topics,
                           rcutils_allocator_t* allocator) -> rmw_ret_t {
-    auto init_result = rmw_names_and_types_init(names_and_types, topics.size(), allocator);
+    std::map<std::string, std::vector<std::string>> types_by_name{};
+    for (const auto& topic : topics) {
+        types_by_name[topic.name].push_back(topic.type);
+    }
+
+    auto init_result = rmw_names_and_types_init(names_and_types, types_by_name.size(), allocator);
     if (init_result != RMW_RET_OK) {
         RMW_IOX2_CHAIN_ERROR_MSG(rcutils_get_error_string().str);
         return init_result;
@@ -252,22 +258,24 @@ auto fill_names_and_types(rmw_names_and_types_t* names_and_types,
     };
 
     size_t index = 0;
-    for (const auto& topic : topics) {
-        names_and_types->names.data[index] = rcutils_strdup(topic.name.c_str(), *allocator);
+    for (const auto& [name, types] : types_by_name) {
+        names_and_types->names.data[index] = rcutils_strdup(name.c_str(), *allocator);
         if (!names_and_types->names.data[index]) {
             RMW_IOX2_CHAIN_ERROR_MSG("failed to allocate memory for topic name");
             return fail(RMW_RET_BAD_ALLOC);
         }
 
-        // Each topic carries exactly one type, stored in its own sub-array.
-        if (auto result = init_string_array(&names_and_types->types[index], 1, allocator); result != RMW_RET_OK) {
+        if (auto result = init_string_array(&names_and_types->types[index], types.size(), allocator);
+            result != RMW_RET_OK) {
             RMW_IOX2_CHAIN_ERROR_MSG("failed to allocate memory for topic types");
             return fail(result);
         }
-        names_and_types->types[index].data[0] = rcutils_strdup(topic.type.c_str(), *allocator);
-        if (!names_and_types->types[index].data[0]) {
-            RMW_IOX2_CHAIN_ERROR_MSG("failed to allocate memory for topic type");
-            return fail(RMW_RET_BAD_ALLOC);
+        for (size_t type_index = 0; type_index < types.size(); ++type_index) {
+            names_and_types->types[index].data[type_index] = rcutils_strdup(types[type_index].c_str(), *allocator);
+            if (!names_and_types->types[index].data[type_index]) {
+                RMW_IOX2_CHAIN_ERROR_MSG("failed to allocate memory for topic type");
+                return fail(RMW_RET_BAD_ALLOC);
+            }
         }
 
         ++index;
