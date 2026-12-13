@@ -178,12 +178,12 @@ using TopicService = ::iox2::PortFactoryPublishSubscribe<::rmw::iox2::Iceoryx2::
                                                          ::rmw::iox2::Publisher::Payload,
                                                          ::rmw::iox2::Publisher::UserHeader>;
 
-/// Open the existing publish-subscribe service backing `topic` so its dynamic
+/// Open the existing publish-subscribe service backing a type on a topic so its dynamic
 /// config, attributes and static config can be inspected. The payload type
 /// details are read from the registry, so the service opens without the original
-/// typesupport. Returns `NULLOPT` when no service exists for the topic (i.e. the
-/// topic has no endpoints).
-auto open_topic_service(::rmw::iox2::Node& node, const std::string& topic)
+/// typesupport. Returns `NULLOPT` when no service exists (i.e. the type has no
+/// endpoints on the topic).
+auto open_topic_service(::rmw::iox2::Node& node, const ::rmw::iox2::TopicInfo& topic)
     -> ::iox2::bb::Expected<::iox2::bb::Optional<TopicService>, ::rmw::iox2::GraphError> {
     using ::iox2::bb::err;
     using ::rmw::iox2::GraphError;
@@ -192,7 +192,7 @@ auto open_topic_service(::rmw::iox2::Node& node, const std::string& topic)
     using UserHeader = ::rmw::iox2::Publisher::UserHeader;
     namespace names = ::rmw::iox2::names;
 
-    auto service_name = names::topic(topic.c_str());
+    auto service_name = names::topic(topic.name.c_str(), topic.type);
 
     auto details = node.iox2().lookup_service<Iceoryx2::ServiceType::Ipc>(service_name,
                                                                           Iceoryx2::MessagingPattern::PublishSubscribe);
@@ -326,11 +326,11 @@ auto Graph::topic_names_and_types() -> ::iox2::bb::Expected<std::vector<TopicInf
     auto list_result = Iceoryx2::InterProcess::Service::list(config, [&topics](auto service) {
         if (service.static_details.messaging_pattern() == MessagingPattern::PublishSubscribe) {
             if (auto topic = parse_ros_name(TOPIC_PREFIX, service.static_details.name()); topic.has_value()) {
-                // The rmw stores the ROS type name (`<pkg>/msg/<Type>`) as the
-                // iceoryx2 payload type name at publisher/subscriber creation.
-                auto payload = service.static_details.publish_subscribe().message_type_details().payload();
-                std::string type = payload.type_name();
-                topics.emplace(TopicInfo{std::move(topic.value()), type.empty() ? UNKNOWN_TYPE : std::move(type)});
+                const auto marker = topic->find(names::TYPE_MARKER);
+                const auto type_start = marker + std::string_view{names::TYPE_MARKER}.size();
+                if (marker != std::string::npos && marker > 0 && type_start < topic->size()) {
+                    topics.emplace(TopicInfo{topic->substr(0, marker), topic->substr(type_start)});
+                }
             }
         }
         return CallbackProgression::Continue;
@@ -340,6 +340,22 @@ auto Graph::topic_names_and_types() -> ::iox2::bb::Expected<std::vector<TopicInf
     }
 
     return std::vector<TopicInfo>{topics.begin(), topics.end()};
+}
+
+auto Graph::types_of_topic(const std::string& topic) -> ::iox2::bb::Expected<std::vector<TopicInfo>, ErrorType> {
+    using ::iox2::bb::err;
+
+    auto topics = topic_names_and_types();
+    if (!topics.has_value()) {
+        return err(topics.error());
+    }
+    std::vector<TopicInfo> result{};
+    for (auto& entry : topics.value()) {
+        if (entry.name == topic) {
+            result.push_back(std::move(entry));
+        }
+    }
+    return result;
 }
 
 auto Graph::count_publishers(const std::string& topic) -> ::iox2::bb::Expected<size_t, ErrorType> {
@@ -353,19 +369,25 @@ auto Graph::count_subscribers(const std::string& topic) -> ::iox2::bb::Expected<
 auto Graph::count_endpoints(const std::string& topic, EndpointKind kind) -> ::iox2::bb::Expected<size_t, ErrorType> {
     using ::iox2::bb::err;
 
-    auto service = open_topic_service(m_node.get(), topic);
-    if (!service.has_value()) {
-        return err(service.error());
-    }
-    // A topic with no service has no endpoints.
-    if (!service.value().has_value()) {
-        return size_t{0};
+    auto types = types_of_topic(topic);
+    if (!types.has_value()) {
+        return err(types.error());
     }
 
-    const auto& dynamic_config = service.value().value().dynamic_config();
-
-    return kind == EndpointKind::PUBLISHER ? dynamic_config.number_of_publishers()
-                                           : dynamic_config.number_of_subscribers();
+    size_t count = 0;
+    for (const auto& entry : types.value()) {
+        auto service = open_topic_service(m_node.get(), entry);
+        if (!service.has_value()) {
+            return err(service.error());
+        }
+        if (!service.value().has_value()) {
+            continue; // service vanished between listing and opening
+        }
+        const auto& dynamic_config = service.value().value().dynamic_config();
+        count += kind == EndpointKind::PUBLISHER ? dynamic_config.number_of_publishers()
+                                                 : dynamic_config.number_of_subscribers();
+    }
+    return count;
 }
 
 auto Graph::publishers_info(const std::string& topic) -> ::iox2::bb::Expected<std::vector<EndpointInfo>, ErrorType> {
@@ -419,7 +441,7 @@ auto Graph::endpoints_by_node(const std::string& node_name, const std::string& n
     // endpoint→node attribution lives in the dynamic config, not the registry.
     std::vector<TopicInfo> result{};
     for (const auto& topic : topics.value()) {
-        auto service = open_topic_service(node, topic.name);
+        auto service = open_topic_service(node, topic);
         if (!service.has_value()) {
             rcutils_reset_error();
             RMW_IOX2_LOG_WARN("skipping topic '%s' in a per-node graph query, its service cannot be opened",
@@ -455,6 +477,26 @@ auto Graph::endpoints_by_node(const std::string& node_name, const std::string& n
 
 auto Graph::endpoints_info(const std::string& topic, EndpointKind kind)
     -> ::iox2::bb::Expected<std::vector<EndpointInfo>, ErrorType> {
+    using ::iox2::bb::err;
+
+    auto types = types_of_topic(topic);
+    if (!types.has_value()) {
+        return err(types.error());
+    }
+
+    std::vector<EndpointInfo> result{};
+    for (const auto& entry : types.value()) {
+        auto infos = typed_endpoints_info(entry, kind);
+        if (!infos.has_value()) {
+            return err(infos.error());
+        }
+        result.insert(result.end(), infos.value().begin(), infos.value().end());
+    }
+    return result;
+}
+
+auto Graph::typed_endpoints_info(const TopicInfo& topic, EndpointKind kind)
+    -> ::iox2::bb::Expected<std::vector<EndpointInfo>, ErrorType> {
     using ::iox2::CallbackProgression;
     using ::iox2::bb::err;
 
@@ -464,17 +506,10 @@ auto Graph::endpoints_info(const std::string& topic, EndpointKind kind)
     if (!service.has_value()) {
         return err(service.error());
     }
-    // A topic with no service has no endpoints.
     if (!service.value().has_value()) {
-        return std::vector<EndpointInfo>{};
+        return std::vector<EndpointInfo>{}; // service vanished between listing and opening
     }
     auto& port_factory = service.value().value();
-
-    // The rmw stores the ROS type name as the iceoryx2 payload type name.
-    std::string topic_type = port_factory.static_config().message_type_details().payload().type_name();
-    if (topic_type.empty()) {
-        topic_type = UNKNOWN_TYPE;
-    }
 
     // All endpoints on a topic share the service-level attributes in iceoryx2.
     auto qos = TryConvert<Qos>::from(port_factory.attributes(), ProfileKind::PUBLISH_SUBSCRIBE);
@@ -506,7 +541,7 @@ auto Graph::endpoints_info(const std::string& topic, EndpointKind kind)
         auto endpoint_qos = port_name::decode(name);
         return EndpointInfo{std::move(owner.node_name),
                             std::move(owner.node_namespace),
-                            topic_type,
+                            topic.type,
                             type_hash,
                             endpoint_qos.has_value() ? endpoint_qos.value() : qos.value(),
                             gid_of(gid_bytes)};
