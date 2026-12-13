@@ -272,13 +272,8 @@ rmw_ret_t rmw_shutdown(rmw_context_t* rmw_context) {
     RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_context->implementation_identifier, RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
 
     // Implementation -------------------------------------------------------------------------------
-    using rmw::iox2::deallocate;
-    using rmw::iox2::destruct;
-
     if (rmw_context->impl != nullptr) {
-        destruct<rmw_context_impl_s>(rmw_context->impl);
-        deallocate(rmw_context->impl);
-        rmw_context->impl = nullptr;
+        rmw_context->impl->shutdown();
     }
 
     return RMW_RET_OK;
@@ -289,9 +284,18 @@ rmw_ret_t rmw_context_fini(rmw_context_t* rmw_context) {
     RMW_IOX2_ENSURE_NOT_NULL(rmw_context, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_NOT_ZERO_INITIALIZED(rmw_context, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_context->implementation_identifier, RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
-    RMW_IOX2_ENSURE_NOT_INITIALIZED(rmw_context, RMW_RET_INVALID_ARGUMENT);
+    RMW_IOX2_ENSURE_INITIALIZED(rmw_context, RMW_RET_INVALID_ARGUMENT);
+    if (!rmw_context->impl->is_shutdown()) {
+        RMW_IOX2_CHAIN_ERROR_MSG("rmw_context must be shut down");
+        return RMW_RET_INVALID_ARGUMENT;
+    }
 
     // Implementation -------------------------------------------------------------------------------
+    using rmw::iox2::deallocate;
+    using rmw::iox2::destruct;
+
+    destruct<rmw_context_impl_s>(rmw_context->impl);
+    deallocate(rmw_context->impl);
     if (rmw_context->options.enclave != nullptr) {
         rmw_context->options.allocator.deallocate(rmw_context->options.enclave, rmw_context->options.allocator.state);
     }

@@ -53,6 +53,10 @@ rmw_node_t* rmw_create_node(rmw_context_t* rmw_context, const char* name, const 
     RMW_IOX2_ENSURE_VALID_NAMESPACE(namespace_, nullptr);
     RMW_IOX2_ENSURE_INITIALIZED(rmw_context, nullptr);
     RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_context->implementation_identifier, nullptr);
+    if (rmw_context->impl->is_shutdown()) {
+        RMW_IOX2_CHAIN_ERROR_MSG("rmw_context must not be shut down");
+        return nullptr;
+    }
 
     // Implementation -------------------------------------------------------------------------------
     using ::rmw::iox2::allocate;

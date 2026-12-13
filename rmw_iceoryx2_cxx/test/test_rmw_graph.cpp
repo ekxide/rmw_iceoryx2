@@ -1088,6 +1088,43 @@ TEST_F(RmwGraphTest, graph_guard_condition_is_triggered_when_another_context_cha
     ASSERT_RMW_OK(rmw_destroy_wait_set(waitset));
 }
 
+TEST_F(RmwGraphTest, graph_guard_condition_is_triggered_when_a_shut_down_context_changes_the_graph) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+
+    auto options = rmw_get_zero_initialized_init_options();
+    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    auto context = rmw_get_zero_initialized_context();
+    ASSERT_RMW_OK(rmw_init(&options, &context));
+    auto* node = rmw_create_node(&context, "Other", "/Sensors");
+    ASSERT_NE(node, nullptr);
+    auto topic = create_test_topic("/GraphChange");
+    auto qos = rmw_qos_profile_default;
+    auto publisher_options = rmw_get_default_publisher_options();
+    auto* publisher =
+        rmw_create_publisher(node, test_type_support<Defaults>(), topic.c_str(), &qos, &publisher_options);
+    ASSERT_NE(publisher, nullptr);
+
+    const auto* graph_guard_condition = rmw_node_get_graph_guard_condition(test_node());
+    ASSERT_NE(graph_guard_condition, nullptr);
+    auto* waitset = rmw_create_wait_set(test_context(), 1);
+    ASSERT_NE(waitset, nullptr);
+    void* conditions[] = {graph_guard_condition->data};
+    rmw_guard_conditions_t guard_conditions{1, conditions};
+    rmw_time_t no_wait{0, 0};
+    EXPECT_NE(rmw_wait(nullptr, &guard_conditions, nullptr, nullptr, nullptr, waitset, &no_wait), RMW_RET_ERROR);
+
+    ASSERT_RMW_OK(rmw_shutdown(&context));
+    ASSERT_RMW_OK(rmw_destroy_publisher(node, publisher));
+    guard_conditions.guard_conditions[0] = graph_guard_condition->data;
+    EXPECT_RMW_OK(rmw_wait(nullptr, &guard_conditions, nullptr, nullptr, nullptr, waitset, nullptr));
+    EXPECT_NE(guard_conditions.guard_conditions[0], nullptr);
+
+    ASSERT_RMW_OK(rmw_destroy_node(node));
+    ASSERT_RMW_OK(rmw_context_fini(&context));
+    ASSERT_RMW_OK(rmw_init_options_fini(&options));
+    ASSERT_RMW_OK(rmw_destroy_wait_set(waitset));
+}
+
 TEST_F(RmwGraphTest, graph_guard_conditions_of_every_node_in_a_wait_set_are_triggered) {
     using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
 
