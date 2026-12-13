@@ -94,9 +94,10 @@ public:
     Subscriber(Subscriber&&) = delete;
     auto operator=(Subscriber&&) -> Subscriber& = delete;
 
-    /// @brief Get the events of this subscriber, which listen to the graph from the first call
+    /// @brief Get the events of this subscriber, which listen to the graph from the first event type that needs it
+    /// @param[in] event_type The event type
     /// @return The events or the error of creating them
-    auto events() -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
+    auto events(rmw_event_type_t event_type) -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
 
     /// @brief Get the unique identifier of the subscriber
     /// @return Optional containing the raw ID of the subscriber
