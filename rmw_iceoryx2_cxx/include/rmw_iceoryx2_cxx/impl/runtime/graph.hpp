@@ -82,6 +82,7 @@ struct ServiceEndpointInfo
     std::string node_name;
     std::string node_namespace;
     std::string service_type;
+    rosidl_type_hash_t type_hash;
     std::array<uint8_t, ::iox2::UNIQUE_PORT_ID_LENGTH> gid;
 };
 

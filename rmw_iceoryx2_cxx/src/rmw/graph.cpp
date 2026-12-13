@@ -210,6 +210,10 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
         if (ret != RMW_RET_OK) {
             return ret;
         }
+        ret = rmw_service_endpoint_info_set_service_type_hash(info, &endpoint.type_hash);
+        if (ret != RMW_RET_OK) {
+            return ret;
+        }
         ret = rmw_service_endpoint_info_set_endpoint_type(info, endpoint_type);
         if (ret != RMW_RET_OK) {
             return ret;

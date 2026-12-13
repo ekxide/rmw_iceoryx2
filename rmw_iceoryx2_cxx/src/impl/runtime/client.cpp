@@ -11,6 +11,7 @@
 
 #include "iox2/bb/into.hpp"
 #include "rcutils/time.h"
+#include "rmw_iceoryx2_cxx/impl/common/attributes.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/log.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
@@ -46,11 +47,18 @@ Client::Client(CreationLock,
 
     const auto& options = node.context().options();
 
+    auto iox2_attributes = TryConvert<::iox2::AttributeVerifier>::from(::rmw::iox2::service_type_hash(m_typesupport));
+    if (!iox2_attributes.has_value()) {
+        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        return;
+    }
+
     auto iox2_service = node.iox2().open_or_create_request_response_service<Payload, UserHeader>(
         iox2_service_name.value(),
         ::rmw::iox2::payload_type_details(m_typesupport->request_typesupport),
         ::rmw::iox2::payload_type_details(m_typesupport->response_typesupport),
-        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)));
+        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)),
+        iox2_attributes.value());
 
     if (!iox2_service.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service.error()));

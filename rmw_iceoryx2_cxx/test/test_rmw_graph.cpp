@@ -401,6 +401,30 @@ TEST_F(RmwGraphTest, endpoint_info_reports_the_topic_qos_for_ports_without_an_en
     ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&subscriptions, &allocator));
 }
 
+TEST_F(RmwGraphTest, servers_and_clients_info_report_the_service_type_hash) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
+
+    const auto service_name = create_test_topic("/ServiceTypeHash");
+    ASSERT_NE(create_service<BasicTypes>(service_name), nullptr);
+    ASSERT_NE(create_client<BasicTypes>(service_name), nullptr);
+    const auto* type_support = test_service_type_support<BasicTypes>();
+    const auto* type_hash = type_support->get_type_hash_func(type_support);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto servers = rmw_get_zero_initialized_service_endpoint_info_array();
+    auto clients = rmw_get_zero_initialized_service_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_servers_info_by_service(test_node(), &allocator, service_name.c_str(), false, &servers));
+    ASSERT_RMW_OK(rmw_get_clients_info_by_service(test_node(), &allocator, service_name.c_str(), false, &clients));
+
+    ASSERT_EQ(servers.size, 1U);
+    EXPECT_EQ(std::memcmp(&servers.info_array[0].service_type_hash, type_hash, sizeof(rosidl_type_hash_t)), 0);
+    ASSERT_EQ(clients.size, 1U);
+    EXPECT_EQ(std::memcmp(&clients.info_array[0].service_type_hash, type_hash, sizeof(rosidl_type_hash_t)), 0);
+
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&servers, &allocator));
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&clients, &allocator));
+}
+
 TEST_F(RmwGraphTest, can_get_subscriptions_info_by_topic) {
     using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
 
