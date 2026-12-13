@@ -185,7 +185,8 @@ rmw_take_request(const rmw_service_t* rmw_service, rmw_service_info_t* request_h
     return RMW_RET_OK;
 }
 
-rmw_ret_t rmw_send_response(const rmw_service_t* rmw_service, rmw_request_id_t* request_header, void* ros_response) {
+rmw_ret_t
+rmw_send_response(const rmw_service_t* rmw_service, rmw_request_id_t* request_header, const void* ros_response) {
     // Invariants ----------------------------------------------------------------------------------
     RMW_IOX2_ENSURE_NOT_NULL(rmw_service, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_service->implementation_identifier, RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
