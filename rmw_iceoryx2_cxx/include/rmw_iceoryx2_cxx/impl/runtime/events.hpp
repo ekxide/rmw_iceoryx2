@@ -17,6 +17,7 @@
 #include "rmw/event_callback_type.h"
 #include "rmw/events_statuses/incompatible_qos.h"
 #include "rmw/events_statuses/matched.h"
+#include "rmw/events_statuses/message_lost.h"
 #include "rmw/visibility_control.h"
 #include "rmw_iceoryx2_cxx/impl/common/error.hpp"
 #include "rmw_iceoryx2_cxx/impl/middleware/iceoryx2.hpp"
@@ -24,8 +25,10 @@
 #include "rmw_iceoryx2_cxx/impl/runtime/guard_condition.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -61,7 +64,7 @@ public:
     auto operator=(const Events&) -> Events& = delete;
     auto operator=(Events&&) -> Events& = delete;
 
-    /// @brief Creates the graph listener of the events if the event type listens to the graph and it does not exist yet
+    /// @brief Starts an event type, which counts lost samples or creates the graph listener if it does not exist yet
     /// @param[in] event_type The event type
     /// @return Expected containing void if successful, error otherwise
     auto listen(rmw_event_type_t event_type) -> ::iox2::bb::Expected<void, ErrorType>;
@@ -91,9 +94,23 @@ public:
     auto set_callback(rmw_event_type_t event_type, rmw_event_callback_t callback, const void* user_data)
         -> ::iox2::bb::Expected<void, ErrorType>;
 
+    /// @brief Counts the samples of a publisher that were lost before a received sample
+    /// @details Calls the callback of the message lost event with the samples lost, and forgets the publishers that are
+    ///          no longer matched when a publisher sends its first sample
+    /// @param[in] publisher The publisher of the received sample
+    /// @param[in] sequence_number The publication sequence number of the received sample
+    void count_lost(const Gid& publisher, uint64_t sequence_number);
+
+    /// @brief Check if the lost samples are counted, which starts with the message lost event
+    /// @return True if they are counted
+    auto counts_lost() const -> bool;
+
 private:
     /// @brief Lists the matched endpoints again if the graph changed
     void update_matched();
+
+    /// @brief Calls the callback of the message lost event with the samples lost since the last call or take
+    void notify_lost();
 
     std::reference_wrapper<Iceoryx2> m_iox2;
     std::shared_ptr<GraphChangeHandler> m_graph_change_handler;
@@ -107,6 +124,13 @@ private:
     std::set<Gid> m_notified;
     std::mutex m_callback_mutex;
     ::iox2::bb::Optional<GraphChangeHandler::Registration> m_callback;
+    std::atomic<bool> m_counts_lost{false};
+    std::map<Gid, uint64_t> m_sequence_numbers;
+    uint64_t m_lost{0};
+    uint64_t m_lost_taken{0};
+    uint64_t m_lost_notified{0};
+    rmw_event_callback_t m_lost_callback{nullptr};
+    const void* m_lost_user_data{nullptr};
 };
 
 } // namespace rmw::iox2

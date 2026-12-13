@@ -17,6 +17,7 @@
 * Implement the matched events of publishers and subscriptions [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
 * Call the callbacks of the matched events [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
 * Accept the QoS incompatible events, which are never raised [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
+* Report the messages a subscription lost because newer ones overwrote them before they were taken [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
 * Add support for QoS [#5](https://github.com/ekxide/rmw_iceoryx2/issues/2)
 * Implement graph API for publish-subscribe topics [#6](https://github.com/ekxide/rmw_iceoryx2/issues/6)
 * Trigger graph guard conditions when the graph changes [#6](https://github.com/ekxide/rmw_iceoryx2/issues/6)

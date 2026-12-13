@@ -135,6 +135,10 @@ auto Subscriber::receive_next() -> ::iox2::bb::Expected<::iox2::bb::Optional<Ice
            && result->value().user_header().context_id == *m_context_id) {
         result = m_iox2_subscriber->receive();
     }
+    if (m_events.counts_lost() && result.has_value() && result->has_value()) {
+        m_events.count_lost(Events::gid_of(result->value().origin().bytes()),
+                            result->value().user_header().publication_sequence_number);
+    }
     return result;
 }
 

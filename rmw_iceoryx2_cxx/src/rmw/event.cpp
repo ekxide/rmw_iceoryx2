@@ -141,6 +141,6 @@ bool rmw_event_type_is_supported(rmw_event_type_t rmw_event_type) {
     // Implementation -------------------------------------------------------------------------------
     return rmw_event_type == RMW_EVENT_PUBLICATION_MATCHED || rmw_event_type == RMW_EVENT_SUBSCRIPTION_MATCHED
            || rmw_event_type == RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE
-           || rmw_event_type == RMW_EVENT_OFFERED_QOS_INCOMPATIBLE;
+           || rmw_event_type == RMW_EVENT_OFFERED_QOS_INCOMPATIBLE || rmw_event_type == RMW_EVENT_MESSAGE_LOST;
 }
 }
