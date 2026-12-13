@@ -1179,7 +1179,7 @@ TEST_F(RmwPublishSubscribeTest, contexts_with_different_limits_create_the_same_t
     constexpr size_t PUBLISHING_THREADS = 2;
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.impl->max_publishers_per_topic.emplace(SMALLER_LIMIT);
     options.impl->max_subscribers_per_topic.emplace(SMALLER_LIMIT);
     auto context = rmw_get_zero_initialized_context();
@@ -1549,7 +1549,7 @@ TEST_F(RmwPublishSubscribeQosEnvTest, endpoints_join_a_topic_created_with_smalle
     unsetenv("RMW_IOX2_MAX_NODES_PER_SERVICE");
     unsetenv("RMW_IOX2_MAX_DEPTH_PER_TOPIC");
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.instance_id = test_id();
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
@@ -1874,7 +1874,7 @@ TEST_F(RmwPublishSubscribeTest, a_subscription_ignoring_local_publications_takes
     using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
 
     auto init_options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&init_options, test_allocator()));
+    initialize_init_options(init_options);
     auto other_context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&init_options, &other_context));
     auto* other_node = rmw_create_node(&other_context, "OtherNode", "/");

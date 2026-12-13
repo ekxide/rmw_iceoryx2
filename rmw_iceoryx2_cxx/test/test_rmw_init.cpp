@@ -59,7 +59,7 @@ TEST_F(RmwInitTest, initialization_and_shutdown) {
     rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
     rmw_context_t context = rmw_get_zero_initialized_context();
 
-    EXPECT_RMW_OK(rmw_init_options_init(&init_options, test_allocator()));
+    initialize_init_options(init_options);
     EXPECT_RMW_OK(rmw_init(&init_options, &context));
 
     EXPECT_EQ(context.implementation_identifier, rmw_get_implementation_identifier());
@@ -73,7 +73,7 @@ TEST_F(RmwInitTest, initialization_and_shutdown) {
 TEST_F(RmwInitTest, fails_when_security_is_enforced) {
     rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
     rmw_context_t context = rmw_get_zero_initialized_context();
-    ASSERT_RMW_OK(rmw_init_options_init(&init_options, test_allocator()));
+    initialize_init_options(init_options);
     init_options.security_options.enforce_security = RMW_SECURITY_ENFORCEMENT_ENFORCE;
 
     EXPECT_EQ(rmw_init(&init_options, &context), RMW_RET_ERROR);
@@ -121,6 +121,13 @@ TEST_F(RmwInitOptionsTest, uses_defaults_when_env_unset) {
     EXPECT_FALSE(init_options.impl->max_depth_per_topic.has_value());
     EXPECT_EQ(init_options.domain_id, RMW_DEFAULT_DOMAIN_ID);
 
+    EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
+}
+
+TEST_F(RmwInitOptionsTest, leaves_the_enclave_unset) {
+    rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
+    ASSERT_RMW_OK(rmw_init_options_init(&init_options, test_allocator()));
+    EXPECT_EQ(init_options.enclave, nullptr);
     EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
 }
 
@@ -203,8 +210,6 @@ TEST_F(RmwInitOptionsTest, rejects_invalid_size) {
 TEST_F(RmwInitOptionsTest, copies_options_without_enclave) {
     rmw_init_options_t src = rmw_get_zero_initialized_init_options();
     ASSERT_RMW_OK(rmw_init_options_init(&src, test_allocator()));
-    src.allocator.deallocate(src.enclave, src.allocator.state);
-    src.enclave = nullptr;
 
     rmw_init_options_t dst = rmw_get_zero_initialized_init_options();
     EXPECT_RMW_OK(rmw_init_options_copy(&src, &dst));
@@ -216,7 +221,7 @@ TEST_F(RmwInitOptionsTest, copies_options_without_enclave) {
 
 TEST_F(RmwInitOptionsTest, copy_shares_no_memory_with_the_source) {
     rmw_init_options_t src = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&src, test_allocator()));
+    initialize_init_options(src);
     ASSERT_RMW_OK(rmw_security_options_set_root_path(SECURITY_ROOT_PATH, &src.allocator, &src.security_options));
     src.security_options.enforce_security = RMW_SECURITY_ENFORCEMENT_ENFORCE;
     ASSERT_RMW_OK(rmw_discovery_options_init(&src.discovery_options, STATIC_PEER_COUNT, &src.allocator));
@@ -250,7 +255,7 @@ class RmwInitOptionsCopyFailureTest : public RmwInitOptionsTest, public ::testin
 TEST_P(RmwInitOptionsCopyFailureTest, frees_what_it_copied_and_leaves_the_destination_zero_initialized) {
     FailingAllocatorState state{UNLIMITED_ALLOCATIONS, NO_ALLOCATIONS};
     rmw_init_options_t src = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&src, failing_allocator(&state)));
+    initialize_init_options(src, failing_allocator(&state));
     src.security_options.security_root_path = rcutils_strdup(GetParam().security_root_path, src.allocator);
     ASSERT_RMW_OK(rmw_discovery_options_init(&src.discovery_options, GetParam().static_peer_count, &src.allocator));
     const auto live_before_copy = state.live;
@@ -278,8 +283,6 @@ TEST_F(RmwInitOptionsTest, failed_copy_without_enclave_frees_no_null_pointer) {
     FailingAllocatorState state{UNLIMITED_ALLOCATIONS, NO_ALLOCATIONS};
     rmw_init_options_t src = rmw_get_zero_initialized_init_options();
     ASSERT_RMW_OK(rmw_init_options_init(&src, failing_allocator(&state)));
-    src.allocator.deallocate(src.enclave, src.allocator.state);
-    src.enclave = nullptr;
     ASSERT_RMW_OK(rmw_security_options_set_root_path(SECURITY_ROOT_PATH, &src.allocator, &src.security_options));
     src.allocator.deallocate = deallocate_non_null;
     state.remaining = NO_ALLOCATIONS;
