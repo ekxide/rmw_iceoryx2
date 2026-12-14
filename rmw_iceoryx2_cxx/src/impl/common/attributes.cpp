@@ -472,11 +472,20 @@ auto TryConvert<AttributeSpecifier>::from(const Qos& qos, const Optional<rosidl_
 
 auto TryConvert<AttributeVerifier>::from(const Qos& qos, const Optional<rosidl_type_hash_t>& type_hash)
     -> Expected<AttributeVerifier, QosError> {
-    AttributeVerifier verifier;
-    if (!set_qos_attributes(verifier, qos)) {
+    auto verifier = from(type_hash);
+    if (!verifier.has_value()) {
+        return verifier;
+    }
+    if (!set_qos_attributes(verifier.value(), qos)) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to require one or more QoS attributes on AttributeVerifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);
     }
+    return verifier;
+}
+
+auto TryConvert<AttributeVerifier>::from(const Optional<rosidl_type_hash_t>& type_hash)
+    -> Expected<AttributeVerifier, QosError> {
+    AttributeVerifier verifier;
     if (type_hash.has_value() && !set_type_hash_attribute(verifier, type_hash.value())) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to require type hash attribute on AttributeVerifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);

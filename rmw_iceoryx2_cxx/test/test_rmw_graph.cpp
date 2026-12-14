@@ -13,6 +13,7 @@
 #include "iox2/port_name.hpp"
 #include "iox2/service.hpp"
 #include "iox2/service_builder_publish_subscribe.hpp"
+#include "iox2/service_builder_request_response.hpp"
 #include "iox2/service_name.hpp"
 #include "rcutils/error_handling.h"
 #include "rcutils/strdup.h"
@@ -24,8 +25,10 @@
 #include "rmw/names_and_types.h"
 #include "rmw/rmw.h"
 #include "rmw/service_endpoint_info_array.h"
+#include "rmw/time.h"
 #include "rmw/topic_endpoint_info_array.h"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/client.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/graph.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/publisher.hpp"
 #include "rmw_iceoryx2_cxx_test_msgs/msg/defaults.hpp"
@@ -399,6 +402,108 @@ TEST_F(RmwGraphTest, endpoint_info_reports_the_topic_qos_for_ports_without_an_en
 
     ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&publishers, &allocator));
     ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&subscriptions, &allocator));
+}
+
+TEST_F(RmwGraphTest, servers_and_clients_info_report_the_service_type_hash) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
+
+    const auto service_name = create_test_topic("/ServiceTypeHash");
+    ASSERT_NE(create_service<BasicTypes>(service_name), nullptr);
+    ASSERT_NE(create_client<BasicTypes>(service_name), nullptr);
+    const auto* type_support = test_service_type_support<BasicTypes>();
+    const auto* type_hash = type_support->get_type_hash_func(type_support);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto servers = rmw_get_zero_initialized_service_endpoint_info_array();
+    auto clients = rmw_get_zero_initialized_service_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_servers_info_by_service(test_node(), &allocator, service_name.c_str(), false, &servers));
+    ASSERT_RMW_OK(rmw_get_clients_info_by_service(test_node(), &allocator, service_name.c_str(), false, &clients));
+
+    ASSERT_EQ(servers.size, 1U);
+    EXPECT_EQ(std::memcmp(&servers.info_array[0].service_type_hash, type_hash, sizeof(rosidl_type_hash_t)), 0);
+    ASSERT_EQ(clients.size, 1U);
+    EXPECT_EQ(std::memcmp(&clients.info_array[0].service_type_hash, type_hash, sizeof(rosidl_type_hash_t)), 0);
+
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&servers, &allocator));
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&clients, &allocator));
+}
+
+TEST_F(RmwGraphTest, servers_and_clients_info_report_the_qos_of_each_endpoint) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
+    constexpr size_t SERVER_DEPTH = 3;
+    constexpr size_t CLIENT_DEPTH = 7;
+    constexpr rmw_time_t SERVER_DEADLINE{1, 0};
+
+    const auto service_name = create_test_topic("/ServiceEndpointQos");
+    auto server_qos = rmw_qos_profile_services_default;
+    server_qos.depth = SERVER_DEPTH;
+    server_qos.deadline = SERVER_DEADLINE;
+    auto client_qos = rmw_qos_profile_services_default;
+    client_qos.history = RMW_QOS_POLICY_HISTORY_KEEP_ALL;
+    client_qos.depth = CLIENT_DEPTH;
+    client_qos.reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;
+    client_qos.durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;
+    ASSERT_NE(create_service<BasicTypes>(service_name, server_qos), nullptr);
+    ASSERT_NE(create_client<BasicTypes>(service_name, client_qos), nullptr);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto servers = rmw_get_zero_initialized_service_endpoint_info_array();
+    auto clients = rmw_get_zero_initialized_service_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_servers_info_by_service(test_node(), &allocator, service_name.c_str(), false, &servers));
+    ASSERT_RMW_OK(rmw_get_clients_info_by_service(test_node(), &allocator, service_name.c_str(), false, &clients));
+
+    ASSERT_EQ(servers.size, 1U);
+    const auto& server = servers.info_array[0].qos_profiles[0];
+    EXPECT_EQ(server.history, RMW_QOS_POLICY_HISTORY_KEEP_LAST);
+    EXPECT_EQ(server.depth, SERVER_DEPTH);
+    EXPECT_EQ(server.reliability, RMW_QOS_POLICY_RELIABILITY_RELIABLE);
+    EXPECT_EQ(server.durability, RMW_QOS_POLICY_DURABILITY_VOLATILE);
+    EXPECT_TRUE(rmw_time_equal(server.deadline, SERVER_DEADLINE));
+    ASSERT_EQ(clients.size, 1U);
+    const auto& client = clients.info_array[0].qos_profiles[0];
+    EXPECT_EQ(client.history, RMW_QOS_POLICY_HISTORY_KEEP_ALL);
+    EXPECT_EQ(client.depth, CLIENT_DEPTH);
+    EXPECT_EQ(client.reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
+    EXPECT_EQ(client.durability, RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL);
+
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&servers, &allocator));
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&clients, &allocator));
+}
+
+TEST_F(RmwGraphTest, clients_info_reports_an_unknown_qos_for_clients_without_an_encoded_qos) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
+    using Payload = rmw::iox2::Client::Payload;
+    using UserHeader = rmw::iox2::Client::UserHeader;
+
+    const auto service_name = create_test_topic("/NativeClientQos");
+    ASSERT_NE(create_service<BasicTypes>(service_name), nullptr);
+
+    auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
+    auto iox2_service_name = iox2::ServiceName::create(rmw::iox2::names::service(service_name.c_str()).c_str()).value();
+    auto details = iox2::Service<iox2::ServiceType::Ipc>::details(
+        iox2_service_name, native_node.config(), iox2::MessagingPattern::RequestResponse);
+    ASSERT_TRUE(details.has_value());
+    ASSERT_TRUE(details.value().has_value());
+    const auto static_config = details.value().value().static_details.request_response();
+    auto builder = native_node.service_builder(iox2_service_name)
+                       .request_response<Payload, Payload>()
+                       .request_user_header<UserHeader>()
+                       .response_user_header<UserHeader>();
+    iox2::set_request_payload_type_details(builder, static_config.request_message_type_details().payload());
+    iox2::set_response_payload_type_details(builder, static_config.response_message_type_details().payload());
+    auto native_service = builder.resume_build().open();
+    ASSERT_TRUE(native_service.has_value());
+    auto native_client = native_service.value().client_builder().create();
+    ASSERT_TRUE(native_client.has_value());
+
+    auto allocator = rcutils_get_default_allocator();
+    auto clients = rmw_get_zero_initialized_service_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_clients_info_by_service(test_node(), &allocator, service_name.c_str(), false, &clients));
+
+    ASSERT_EQ(clients.size, 1U);
+    EXPECT_EQ(clients.info_array[0].qos_profiles[0].history, RMW_QOS_POLICY_HISTORY_UNKNOWN);
+
+    ASSERT_RMW_OK(rmw_service_endpoint_info_array_fini(&clients, &allocator));
 }
 
 TEST_F(RmwGraphTest, can_get_subscriptions_info_by_topic) {

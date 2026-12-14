@@ -181,6 +181,10 @@ struct RMW_PUBLIC TryConvert<::iox2::AttributeVerifier>
     /// the set of attributes required when the service is opened.
     static auto from(const Qos& qos, const ::iox2::bb::Optional<rosidl_type_hash_t>& type_hash = ::iox2::bb::NULLOPT)
         -> ::iox2::bb::Expected<::iox2::AttributeVerifier, QosError>;
+    /// Fallible conversion of an optional type hash into the set of attributes
+    /// required when a service without QoS attributes is opened.
+    static auto from(const ::iox2::bb::Optional<rosidl_type_hash_t>& type_hash)
+        -> ::iox2::bb::Expected<::iox2::AttributeVerifier, QosError>;
 };
 
 } // namespace rmw::iox2
