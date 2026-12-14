@@ -14,6 +14,8 @@
 #include "rmw/event.h"
 #include "rmw/rmw.h"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/context.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/events.hpp"
 #include "rmw_iceoryx2_cxx_test_msgs/msg/defaults.hpp"
 #include "testing/assertions.hpp"
 #include "testing/base.hpp"
@@ -21,7 +23,9 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -98,22 +102,38 @@ protected:
     }
 };
 
-TEST_F(RmwEventTest, only_matched_events_are_supported) {
-    EXPECT_TRUE(rmw_event_type_is_supported(RMW_EVENT_PUBLICATION_MATCHED));
-    EXPECT_TRUE(rmw_event_type_is_supported(RMW_EVENT_SUBSCRIPTION_MATCHED));
-    for (const auto type : {RMW_EVENT_LIVELINESS_CHANGED,
-                            RMW_EVENT_REQUESTED_DEADLINE_MISSED,
-                            RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE,
-                            RMW_EVENT_MESSAGE_LOST,
-                            RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE,
-                            RMW_EVENT_LIVELINESS_LOST,
-                            RMW_EVENT_OFFERED_DEADLINE_MISSED,
-                            RMW_EVENT_OFFERED_QOS_INCOMPATIBLE,
-                            RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE,
-                            RMW_EVENT_INVALID}) {
-        EXPECT_FALSE(rmw_event_type_is_supported(type)) << "event type " << type;
-    }
+struct EventTypeSupport
+{
+    const char* name;
+    rmw_event_type_t type;
+    bool supported;
+};
+
+class RmwEventTypeSupportTest : public ::testing::TestWithParam<EventTypeSupport>
+{
+};
+
+TEST_P(RmwEventTypeSupportTest, reports_whether_the_event_type_is_supported) {
+    EXPECT_EQ(rmw_event_type_is_supported(GetParam().type), GetParam().supported);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    EveryEventType,
+    RmwEventTypeSupportTest,
+    ::testing::Values(EventTypeSupport{"publication_matched", RMW_EVENT_PUBLICATION_MATCHED, true},
+                      EventTypeSupport{"subscription_matched", RMW_EVENT_SUBSCRIPTION_MATCHED, true},
+                      EventTypeSupport{"requested_qos_incompatible", RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE, true},
+                      EventTypeSupport{"offered_qos_incompatible", RMW_EVENT_OFFERED_QOS_INCOMPATIBLE, true},
+                      EventTypeSupport{"message_lost", RMW_EVENT_MESSAGE_LOST, true},
+                      EventTypeSupport{"liveliness_changed", RMW_EVENT_LIVELINESS_CHANGED, false},
+                      EventTypeSupport{"liveliness_lost", RMW_EVENT_LIVELINESS_LOST, false},
+                      EventTypeSupport{"requested_deadline_missed", RMW_EVENT_REQUESTED_DEADLINE_MISSED, false},
+                      EventTypeSupport{"offered_deadline_missed", RMW_EVENT_OFFERED_DEADLINE_MISSED, false},
+                      EventTypeSupport{
+                          "subscription_incompatible_type", RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE, true},
+                      EventTypeSupport{"publisher_incompatible_type", RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE, true},
+                      EventTypeSupport{"invalid", RMW_EVENT_INVALID, false}),
+    [](const auto& info) { return std::string{info.param.name}; });
 
 TEST_F(RmwEventTest, unsupported_event_types_are_refused) {
     auto* publisher = create_publisher();
@@ -348,6 +368,279 @@ TEST_F(RmwEventTest, a_matched_callback_adds_no_ports_to_the_graph_service) {
     ASSERT_RMW_OK(rmw_event_set_callback(&event, nullptr, nullptr));
     ASSERT_RMW_OK(rmw_event_fini(&event));
     ASSERT_RMW_OK(rmw_destroy_publisher(test_node(), publisher));
+}
+
+enum class Endpoint : uint8_t { PUBLISHER, SUBSCRIPTION };
+
+template <typename Status>
+void expect_a_zero_status(rmw_event_t& event) {
+    constexpr int32_t UNTOUCHED = 1;
+    const Status zero{};
+    Status status{};
+    status.total_count = UNTOUCHED;
+    status.total_count_change = UNTOUCHED;
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take_event(&event, &status, &taken));
+    EXPECT_TRUE(taken);
+    EXPECT_EQ(status.total_count, zero.total_count);
+    EXPECT_EQ(status.total_count_change, zero.total_count_change);
+}
+
+struct NewEventType
+{
+    const char* name;
+    rmw_event_type_t type;
+    Endpoint endpoint;
+    void (*expect_a_zero_status)(rmw_event_t&);
+};
+
+class RmwNewEventTypeTest : public RmwEventTest, public ::testing::WithParamInterface<NewEventType>
+{
+};
+
+TEST_P(RmwNewEventTypeTest, inits_and_takes_a_zero_status_without_listening_to_the_graph) {
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    auto* subscription = create_default_subscriber<Defaults>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+    ASSERT_NE(subscription, nullptr);
+    auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
+    auto graph_service =
+        native_node.service_builder(iox2::ServiceName::create(rmw::iox2::names::graph().c_str()).value())
+            .event()
+            .open();
+    ASSERT_TRUE(graph_service.has_value());
+    const auto listeners = graph_service->dynamic_config().number_of_listeners();
+    auto event = rmw_get_zero_initialized_event();
+    switch (GetParam().endpoint) {
+    case Endpoint::PUBLISHER:
+        ASSERT_RMW_OK(rmw_publisher_event_init(&event, publisher, GetParam().type));
+        break;
+    case Endpoint::SUBSCRIPTION:
+        ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, GetParam().type));
+        break;
+    }
+    EXPECT_EQ(graph_service->dynamic_config().number_of_listeners(), listeners);
+
+    GetParam().expect_a_zero_status(event);
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    EveryNewEventType,
+    RmwNewEventTypeTest,
+    ::testing::Values(NewEventType{"requested_qos_incompatible",
+                                   RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE,
+                                   Endpoint::SUBSCRIPTION,
+                                   expect_a_zero_status<rmw_requested_qos_incompatible_event_status_t>},
+                      NewEventType{"offered_qos_incompatible",
+                                   RMW_EVENT_OFFERED_QOS_INCOMPATIBLE,
+                                   Endpoint::PUBLISHER,
+                                   expect_a_zero_status<rmw_offered_qos_incompatible_event_status_t>},
+                      NewEventType{"message_lost",
+                                   RMW_EVENT_MESSAGE_LOST,
+                                   Endpoint::SUBSCRIPTION,
+                                   expect_a_zero_status<rmw_message_lost_status_t>},
+                      NewEventType{"subscription_incompatible_type",
+                                   RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE,
+                                   Endpoint::SUBSCRIPTION,
+                                   expect_a_zero_status<rmw_incompatible_type_status_t>},
+                      NewEventType{"publisher_incompatible_type",
+                                   RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE,
+                                   Endpoint::PUBLISHER,
+                                   expect_a_zero_status<rmw_incompatible_type_status_t>}),
+    [](const auto& info) { return std::string{info.param.name}; });
+
+class RmwMessageLostTest : public RmwEventTest
+{
+protected:
+    static constexpr size_t DEPTH = 1;
+    static constexpr size_t ONE_SAMPLE = 1;
+    static constexpr size_t OVERWRITTEN = 3;
+    static constexpr size_t NOTHING_LOST = 0;
+
+    static auto qos() -> rmw_qos_profile_t {
+        auto profile = rmw_qos_profile_default;
+        profile.depth = DEPTH;
+        return profile;
+    }
+
+    static void publish(rmw_publisher_t* publisher, size_t samples) {
+        const Defaults message{};
+        for (size_t i = 0; i < samples; ++i) {
+            EXPECT_RMW_OK(rmw_publish(publisher, &message, nullptr));
+        }
+    }
+
+    static auto take_samples(rmw_subscription_t* subscription) -> size_t {
+        Defaults message{};
+        size_t samples{0};
+        while (true) {
+            bool taken{false};
+            EXPECT_RMW_OK(rmw_take(subscription, &message, &taken, nullptr));
+            if (!taken) {
+                return samples;
+            }
+            ++samples;
+        }
+    }
+
+    static auto take_lost(rmw_event_t& event) -> rmw_message_lost_status_t {
+        rmw_message_lost_status_t status{};
+        bool taken{false};
+        EXPECT_RMW_OK(rmw_take_event(&event, &status, &taken));
+        EXPECT_TRUE(taken);
+        return status;
+    }
+};
+
+TEST_F(RmwMessageLostTest, counts_the_samples_overwritten_before_they_were_taken) {
+    constexpr size_t ONE_CALL = 1;
+    constexpr size_t NO_CHANGE = 0;
+
+    auto* subscription = create_subscriber<Defaults>(create_test_topic(), qos());
+    auto* publisher = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(subscription, nullptr);
+    ASSERT_NE(publisher, nullptr);
+    auto event = rmw_get_zero_initialized_event();
+    ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, RMW_EVENT_MESSAGE_LOST));
+    Calls calls;
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, count_calls, &calls));
+
+    publish(publisher, ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    EXPECT_FALSE(is_ready(event));
+
+    publish(publisher, OVERWRITTEN + ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    EXPECT_TRUE(is_ready(event));
+    {
+        std::lock_guard<std::mutex> lock{calls.mutex};
+        EXPECT_EQ(calls.calls, ONE_CALL);
+        EXPECT_EQ(calls.events, OVERWRITTEN);
+    }
+    auto status = take_lost(event);
+    EXPECT_EQ(status.total_count, OVERWRITTEN);
+    EXPECT_EQ(status.total_count_change, OVERWRITTEN);
+    EXPECT_FALSE(is_ready(event));
+    status = take_lost(event);
+    EXPECT_EQ(status.total_count, OVERWRITTEN);
+    EXPECT_EQ(status.total_count_change, NO_CHANGE);
+
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, nullptr, nullptr));
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+TEST_F(RmwMessageLostTest, a_new_callback_reports_the_samples_lost_since_the_last_take) {
+    auto* subscription = create_subscriber<Defaults>(create_test_topic(), qos());
+    auto* publisher = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(subscription, nullptr);
+    ASSERT_NE(publisher, nullptr);
+    auto event = rmw_get_zero_initialized_event();
+    ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, RMW_EVENT_MESSAGE_LOST));
+    Calls replaced;
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, count_calls, &replaced));
+    publish(publisher, ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    publish(publisher, OVERWRITTEN + ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, nullptr, nullptr));
+    publish(publisher, OVERWRITTEN + ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    (void)take_lost(event);
+    publish(publisher, OVERWRITTEN + ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+
+    Calls calls;
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, count_calls, &calls));
+    {
+        std::lock_guard<std::mutex> lock{calls.mutex};
+        EXPECT_EQ(calls.events, OVERWRITTEN);
+    }
+
+    ASSERT_RMW_OK(rmw_event_set_callback(&event, nullptr, nullptr));
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+TEST_F(RmwMessageLostTest, counts_the_samples_overwritten_before_a_loan_was_taken) {
+    auto* subscription = create_subscriber<Defaults>(create_test_topic(), qos());
+    auto* publisher = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(subscription, nullptr);
+    ASSERT_NE(publisher, nullptr);
+    auto event = rmw_get_zero_initialized_event();
+    ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, RMW_EVENT_MESSAGE_LOST));
+
+    for (const size_t samples : {ONE_SAMPLE, OVERWRITTEN + ONE_SAMPLE}) {
+        publish(publisher, samples);
+        void* loan = nullptr;
+        bool taken{false};
+        ASSERT_RMW_OK(rmw_take_loaned_message(subscription, &loan, &taken, nullptr));
+        ASSERT_TRUE(taken);
+        ASSERT_RMW_OK(rmw_return_loaned_message_from_subscription(subscription, loan));
+    }
+    EXPECT_EQ(take_lost(event).total_count, OVERWRITTEN);
+
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+TEST_F(RmwMessageLostTest, samples_lost_before_the_event_was_created_are_not_counted) {
+    auto* subscription = create_subscriber<Defaults>(create_test_topic(), qos());
+    auto* publisher = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(subscription, nullptr);
+    ASSERT_NE(publisher, nullptr);
+    publish(publisher, ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    publish(publisher, OVERWRITTEN + ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+
+    auto event = rmw_get_zero_initialized_event();
+    ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, RMW_EVENT_MESSAGE_LOST));
+    publish(publisher, ONE_SAMPLE);
+    EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    EXPECT_FALSE(is_ready(event));
+    EXPECT_EQ(take_lost(event).total_count, NOTHING_LOST);
+
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+TEST_F(RmwMessageLostTest, two_publishers_lose_nothing) {
+    constexpr size_t BEFORE_THE_SUBSCRIPTION = 3;
+
+    auto* first = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    auto* second = TestBase::create_publisher<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    publish(second, BEFORE_THE_SUBSCRIPTION);
+    auto* subscription = create_subscriber<Defaults>(create_test_topic(), qos());
+    ASSERT_NE(subscription, nullptr);
+    auto event = rmw_get_zero_initialized_event();
+    ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, RMW_EVENT_MESSAGE_LOST));
+
+    for (auto* publisher : {first, second, first}) {
+        publish(publisher, ONE_SAMPLE);
+        EXPECT_EQ(take_samples(subscription), ONE_SAMPLE);
+    }
+    EXPECT_EQ(take_lost(event).total_count, NOTHING_LOST);
+
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+TEST_F(RmwMessageLostTest, forgets_the_publishers_that_are_no_longer_matched) {
+    constexpr uint8_t GONE = 1;
+    constexpr uint8_t REPLACEMENT = 2;
+    constexpr uint64_t FIRST_SAMPLE = 1;
+    constexpr uint64_t AFTER_A_GAP = FIRST_SAMPLE + OVERWRITTEN + ONE_SAMPLE;
+
+    const rmw::iox2::Events::Gid gone{GONE};
+    const rmw::iox2::Events::Gid replacement{REPLACEMENT};
+    std::set<rmw::iox2::Events::Gid> matched{gone};
+    auto& context = *test_context()->impl;
+    rmw::iox2::Events events{context.iox2(), context.graph_change_handler(), [&matched] { return matched; }};
+
+    events.count_lost(gone, FIRST_SAMPLE);
+    matched = {replacement};
+    events.count_lost(replacement, AFTER_A_GAP);
+    events.count_lost(gone, AFTER_A_GAP);
+    EXPECT_FALSE(events.is_ready(RMW_EVENT_MESSAGE_LOST));
 }
 
 } // namespace

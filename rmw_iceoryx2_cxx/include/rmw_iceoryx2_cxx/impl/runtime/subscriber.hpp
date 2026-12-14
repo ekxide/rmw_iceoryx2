@@ -44,6 +44,7 @@ struct SampleInfo
 {
     ::rmw_iceoryx2_interoperability::MessageInfoHeader header;
     ::iox2::RawIdType publisher_id;
+    uint64_t reception_sequence_number;
 };
 
 struct SubscriberLoan
@@ -94,9 +95,10 @@ public:
     Subscriber(Subscriber&&) = delete;
     auto operator=(Subscriber&&) -> Subscriber& = delete;
 
-    /// @brief Get the events of this subscriber, which listen to the graph from the first call
+    /// @brief Get the events of this subscriber, which listen to the graph from the first event type that needs it
+    /// @param[in] event_type The event type
     /// @return The events or the error of creating them
-    auto events() -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
+    auto events(rmw_event_type_t event_type) -> ::iox2::bb::Expected<Events*, Events::ErrorType>;
 
     /// @brief Get the unique identifier of the subscriber
     /// @return Optional containing the raw ID of the subscriber
@@ -169,6 +171,7 @@ private:
     ::iox2::bb::Optional<CallbackThread::Registration> m_callback;
     std::mutex m_mutex;
     IceoryxSampleRegistry m_registry;
+    uint64_t m_reception_sequence_number{0};
     ::iox2::bb::Optional<::rmw_iceoryx2_interoperability::ContextId> m_context_id;
     Events m_events;
 };

@@ -16,6 +16,10 @@
 * Report the servers and clients of a service with their node, type and gid [#3](https://github.com/ekxide/rmw_iceoryx2/issues/3)
 * Implement the matched events of publishers and subscriptions [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
 * Call the callbacks of the matched events [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
+* Accept the QoS incompatible events, which are never raised [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
+* Report the messages a subscription lost because newer ones overwrote them before they were taken [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
+* Return OK from `rmw_publisher_assert_liveliness`, while the liveliness events stay unsupported [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
+* Accept the incompatible type events of publishers and subscriptions, which are never raised [#4](https://github.com/ekxide/rmw_iceoryx2/issues/4)
 * Add support for QoS [#5](https://github.com/ekxide/rmw_iceoryx2/issues/2)
 * Implement graph API for publish-subscribe topics [#6](https://github.com/ekxide/rmw_iceoryx2/issues/6)
 * Trigger graph guard conditions when the graph changes [#6](https://github.com/ekxide/rmw_iceoryx2/issues/6)
@@ -26,6 +30,8 @@
 * Store self-contained requests and responses in shared memory without serializing them [#95](https://github.com/ekxide/rmw_iceoryx2/issues/95)
 * Implement the new message, request and response callbacks used by events executors [#106](https://github.com/ekxide/rmw_iceoryx2/issues/106)
 * Keep the ROS domains apart [#136](https://github.com/ekxide/rmw_iceoryx2/issues/136)
+* Fill the reception sequence number of the message info [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
+* Report the publication and reception sequence number features as supported [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
 
 ### Bugfixes
 

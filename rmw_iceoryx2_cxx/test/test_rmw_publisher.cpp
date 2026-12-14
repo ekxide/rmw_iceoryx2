@@ -181,6 +181,17 @@ TEST_F(RmwPublisherTest, wait_for_all_acked_returns_ok) {
     EXPECT_RMW_OK(rmw_publisher_wait_for_all_acked(publisher, {0, 0}));
 }
 
+TEST_F(RmwPublisherTest, assert_liveliness_returns_ok_after_checking_its_argument) {
+    constexpr const char* OTHER_IMPLEMENTATION = "rmw_other";
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    auto other_publisher = *publisher;
+    other_publisher.implementation_identifier = OTHER_IMPLEMENTATION;
+
+    EXPECT_RMW_OK(rmw_publisher_assert_liveliness(publisher));
+    EXPECT_RMW_ERR(RMW_RET_INVALID_ARGUMENT, rmw_publisher_assert_liveliness(nullptr));
+    EXPECT_RMW_ERR(RMW_RET_INCORRECT_RMW_IMPLEMENTATION, rmw_publisher_assert_liveliness(&other_publisher));
+}
+
 // ---------------------------------------------------------------------------
 // Environment configuration
 // ---------------------------------------------------------------------------
