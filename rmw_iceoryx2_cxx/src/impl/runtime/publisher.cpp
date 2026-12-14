@@ -15,7 +15,6 @@
 #include "rcutils/time.h"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/log.hpp"
-#include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/middleware/iceoryx2.hpp"
 #include "rmw_iceoryx2_cxx/impl/qos/port_name.hpp"
@@ -39,7 +38,7 @@ Publisher::Publisher(CreationLock,
     , m_typesupport{type_support}
     , m_unserialized_size{::rmw::iox2::message_size(type_support)}
     , m_is_self_contained{::rmw::iox2::is_self_contained(type_support)}
-    , m_service_name{::rmw::iox2::names::topic(topic)}
+    , m_service_name{topic_service_name(node.iox2(), topic, message_type_name(type_support))}
     , m_qos{qos}
     , m_events{node.iox2(), node.context().graph_change_handler(), [this] {
                    std::set<Events::Gid> gids;
@@ -67,6 +66,13 @@ Publisher::Publisher(CreationLock,
         }
         return;
     }
+
+    auto type_marker = open_type_marker(node, topic, m_service_name);
+    if (!type_marker.has_value()) {
+        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        return;
+    }
+    m_type_marker = std::move(type_marker.value());
 
     auto iox2_port_name = port_name::encode(m_qos);
     if (!iox2_port_name.has_value()) {

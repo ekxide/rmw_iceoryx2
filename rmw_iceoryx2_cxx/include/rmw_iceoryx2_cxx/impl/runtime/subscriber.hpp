@@ -23,6 +23,7 @@
 #include "rmw_iceoryx2_cxx/impl/runtime/events.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/node.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/sample_registry.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/topic.hpp"
 #include "rosidl_typesupport_cpp/message_type_support.hpp"
 
 #include <memory>
@@ -163,6 +164,7 @@ private:
 
     ::iox2::bb::Optional<IdType> m_iox2_unique_id;
     ::iox2::bb::Optional<IceoryxService> m_iox2_service;
+    ::iox2::bb::Optional<TypeMarker> m_type_marker;
     ::iox2::bb::Optional<IceoryxSubscriber> m_iox2_subscriber;
     ::iox2::bb::Optional<IceoryxListener> m_iox2_listener;
     std::mutex m_callback_mutex;

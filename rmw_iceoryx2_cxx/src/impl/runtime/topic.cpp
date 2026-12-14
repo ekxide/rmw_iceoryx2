@@ -13,6 +13,7 @@
 #include "iox2/message_type_details.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/attributes.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
+#include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/context.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/payload_layout.hpp"
@@ -26,6 +27,7 @@ namespace
 {
 
 constexpr uint32_t OPEN_ATTEMPTS = 2U;
+constexpr uint64_t TYPE_MARKER_MAX_PORTS = 1U;
 
 auto existing_topic_qos(Iceoryx2& iox2, const std::string& service_name)
     -> ::iox2::bb::Expected<::iox2::bb::Optional<Qos>, QosError> {
@@ -47,6 +49,50 @@ auto existing_topic_qos(Iceoryx2& iox2, const std::string& service_name)
 }
 
 } // namespace
+
+auto topic_service_name(Iceoryx2& iox2, const char* topic, const std::string& type) -> std::string {
+    auto typed = names::topic(topic, type);
+    if (iox2.lookup_service<Iceoryx2::ServiceType::Ipc>(typed, Iceoryx2::MessagingPattern::PublishSubscribe)
+            .has_value()) {
+        return typed;
+    }
+    auto plain = names::topic(topic);
+    auto existing =
+        iox2.lookup_service<Iceoryx2::ServiceType::Ipc>(plain, Iceoryx2::MessagingPattern::PublishSubscribe);
+    if (existing.has_value()
+        && existing.value().static_details.publish_subscribe().message_type_details().payload().type_name() != type) {
+        return typed;
+    }
+    return plain;
+}
+
+auto open_type_marker(Node& node, const char* topic_name, const std::string& service_name)
+    -> ::iox2::bb::Expected<::iox2::bb::Optional<TypeMarker>, TopicError> {
+    using ::iox2::bb::err;
+
+    if (service_name == names::topic(topic_name)) {
+        return ::iox2::bb::Optional<TypeMarker>{::iox2::bb::NULLOPT};
+    }
+
+    auto iox2_service_name = Iceoryx2::ServiceName::create(names::topic_types(topic_name).c_str());
+    if (!iox2_service_name.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service_name.error()));
+        return err(TopicError::SERVICE_CREATION_FAILURE);
+    }
+
+    const auto& options = node.context().options();
+    auto marker = node.iox2().open_or_create_event_service(
+        iox2_service_name.value(),
+        EventLimits{}
+            .max_notifiers(TYPE_MARKER_MAX_PORTS)
+            .max_listeners(TYPE_MARKER_MAX_PORTS)
+            .max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)));
+    if (!marker.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(marker.error()));
+        return err(TopicError::SERVICE_CREATION_FAILURE);
+    }
+    return ::iox2::bb::Optional<TypeMarker>{std::move(marker.value())};
+}
 
 auto open_or_create_topic(Node& node,
                           const std::string& service_name,

@@ -36,6 +36,14 @@ std::string topic(const char* topic) {
     return "ros2://topics" + std::string(topic);
 }
 
+std::string topic(const char* topic, const std::string& type) {
+    return names::topic(topic) + TYPE_MARKER + type;
+}
+
+std::string topic_types(const char* topic) {
+    return names::topic(topic) + TYPE_MARKER;
+}
+
 std::string graph() {
     return "ros2://graph";
 }

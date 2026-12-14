@@ -1332,6 +1332,57 @@ TEST_F(RmwPublishSubscribeTest, volatile_subscription_gets_no_history) {
     EXPECT_EQ(received_count, 1);
 }
 
+TEST_F(RmwPublishSubscribeTest, creates_endpoints_of_another_type_on_a_topic) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    auto topic = create_test_topic();
+    ASSERT_NE(create_default_publisher<Strings>(topic), nullptr);
+    auto* first_type_subscription = create_default_subscriber<Strings>(topic);
+    ASSERT_NE(first_type_subscription, nullptr);
+    auto* publisher = create_default_publisher<Defaults>(topic);
+    ASSERT_NE(publisher, nullptr);
+    auto* subscription = create_default_subscriber<Defaults>(topic);
+    ASSERT_NE(subscription, nullptr);
+
+    const Defaults sent{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &sent, nullptr));
+    Defaults received{};
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take(subscription, &received, &taken, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(received, sent);
+
+    Strings other{};
+    bool other_taken{true};
+    ASSERT_RMW_OK(rmw_take(first_type_subscription, &other, &other_taken, nullptr));
+    EXPECT_FALSE(other_taken);
+}
+
+TEST_F(RmwPublishSubscribeTest, endpoints_of_another_type_meet_after_the_first_type_leaves) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    auto topic = create_test_topic();
+    auto publisher_options = rmw_get_default_publisher_options();
+    auto* first_type_publisher = rmw_create_publisher(
+        test_node(), test_type_support<Defaults>(), topic.c_str(), &rmw_qos_profile_default, &publisher_options);
+    ASSERT_NE(first_type_publisher, nullptr);
+    auto* publisher = create_default_publisher<Strings>(topic);
+    ASSERT_NE(publisher, nullptr);
+    ASSERT_RMW_OK(rmw_destroy_publisher(test_node(), first_type_publisher));
+    auto* subscription = create_default_subscriber<Strings>(topic);
+    ASSERT_NE(subscription, nullptr);
+
+    const Strings sent{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &sent, nullptr));
+    Strings received{};
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take(subscription, &received, &taken, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(received, sent);
+}
+
 TEST_F(RmwPublishSubscribeQosEnvTest, depth_above_the_maximum_is_capped) {
     using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
 

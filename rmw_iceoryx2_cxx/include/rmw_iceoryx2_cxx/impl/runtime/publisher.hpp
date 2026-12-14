@@ -25,6 +25,7 @@
 #include "rmw_iceoryx2_cxx/impl/runtime/graph_change_handler.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/node.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/sample_registry.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/topic.hpp"
 #include "rosidl_typesupport_cpp/message_type_support.hpp"
 
 #include <mutex>
@@ -177,6 +178,7 @@ private:
     ::iox2::bb::Optional<IdType> m_iox2_unique_id;
     ::iox2::bb::Optional<IceoryxNotifier> m_iox2_notifier;
     ::iox2::bb::Optional<IceoryxService> m_iox2_service;
+    ::iox2::bb::Optional<TypeMarker> m_type_marker;
     ::iox2::bb::Optional<IceoryxPublisher> m_iox2_publisher;
     std::mutex m_mutex;
     IceoryxSampleRegistry m_registry;
