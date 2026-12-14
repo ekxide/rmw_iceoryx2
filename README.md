@@ -34,12 +34,21 @@ bindings to the Rust core.
 | Guard Condition                  | :white_check_mark: |
 | Event                            | :construction:     |
 | Publish-Subscribe                | :white_check_mark: |
-| Server-Client                    | :construction:     |
+| Server-Client                    | :white_check_mark: |
 | Message Serialization            | :white_check_mark: |
 | Waitset                          | :white_check_mark: |
-| Graph                            | :construction:     |
+| Graph                            | :white_check_mark: |
 | QoS                              | :construction:     |
 | Logging                          | :white_check_mark: |
+
+The publication matched, subscription matched and message lost events are
+reported. The incompatible QoS and incompatible type events can be created but
+are never raised, and the deadline and liveliness events are not supported.
+
+Reliability, durability and history are applied. Deadline, lifespan and
+liveliness are stored and reported but not enforced, and endpoints with
+incompatible QoS still connect
+([#134](https://github.com/ekxide/rmw_iceoryx2/issues/134)).
 
 ## Performance
 
