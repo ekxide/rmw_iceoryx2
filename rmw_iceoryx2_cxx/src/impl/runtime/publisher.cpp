@@ -106,7 +106,7 @@ Publisher::Publisher(CreationLock,
         return;
     }
 
-    m_iox2_unique_id.emplace(iox2_publisher->id());
+    m_iox2_unique_id = iox2_publisher->id().bytes();
     m_iox2_publisher.emplace(std::move(iox2_publisher.value()));
     m_iox2_service.emplace(std::move(iox2_pubsub_service.value()));
 
@@ -164,9 +164,8 @@ auto Publisher::events(rmw_event_type_t event_type) -> ::iox2::bb::Expected<Even
     return &m_events;
 }
 
-auto Publisher::unique_id() -> const ::iox2::bb::Optional<RawIdType>& {
-    auto& bytes = m_iox2_unique_id->bytes();
-    return bytes;
+auto Publisher::unique_id() const -> const ::iox2::bb::Optional<RawIdType>& {
+    return m_iox2_unique_id;
 }
 
 auto Publisher::topic() const -> const std::string& {
