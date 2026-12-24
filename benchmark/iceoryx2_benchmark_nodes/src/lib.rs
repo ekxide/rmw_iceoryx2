@@ -19,7 +19,8 @@ pub use rmw_iceoryx2_interoperability::MessageInfoHeader;
 pub mod options;
 pub mod stats;
 
-pub const SERVICE_NAME: &str = "ros2://topics/benchmark";
+pub const SERVICE_NAME: &str =
+    "ros2://topics/benchmark?type=rmw_iceoryx2_benchmark_msgs/msg/Sample";
 
 /// System-time nanoseconds since the Unix epoch, matching the clock `rmw_iceoryx2` stamps into
 /// `MessageInfoHeader::source_timestamp` (`rcutils_system_time_now`).

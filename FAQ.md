@@ -70,9 +70,9 @@ CLI can be used to verify services are created for ROS 2 endpoints:
 ```console
 $ iox2 service list
 [
-    PublishSubscribe("ros2://topics/basic_types"),
-    Event("ros2://topics/basic_types"),
-    PublishSubscribe("ros2://topics/parameter_events"),
-    Event("ros2://topics/parameter_events"),
+    PublishSubscribe("ros2://topics/basic_types?type=rmw_iceoryx2_cxx_test_msgs/msg/BasicTypes"),
+    Event("ros2://topics/basic_types?type=rmw_iceoryx2_cxx_test_msgs/msg/BasicTypes"),
+    PublishSubscribe("ros2://topics/parameter_events?type=rcl_interfaces/msg/ParameterEvent"),
+    Event("ros2://topics/parameter_events?type=rcl_interfaces/msg/ParameterEvent"),
 ]
 ```
