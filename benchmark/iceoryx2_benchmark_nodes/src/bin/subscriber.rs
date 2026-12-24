@@ -86,7 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .open_or_create()?;
     let listener = event.listener_builder().create()?;
 
-    let waitset = WaitSetBuilder::new().create::<ipc::Service>()?;
+    let waitset = node.waitset_builder().create()?;
     let listener_guard = waitset.attach_notification(&listener)?;
     let _tick_guard = waitset.attach_interval(IDLE_CHECK_INTERVAL)?;
 

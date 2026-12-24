@@ -1229,7 +1229,11 @@ TEST_F(RmwPublishSubscribeTest, endpoints_join_an_event_service_created_by_anoth
     auto topic = create_test_topic();
     auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
     auto native_service =
-        native_node.service_builder(iox2::ServiceName::create(rmw::iox2::names::topic(topic.c_str()).c_str()).value())
+        native_node
+            .service_builder(
+                iox2::ServiceName::create(
+                    rmw::iox2::names::topic(topic.c_str(), "rmw_iceoryx2_cxx_test_msgs/msg/Defaults").c_str())
+                    .value())
             .event()
             .max_nodes(2)
             .max_notifiers(1)
@@ -1249,7 +1253,11 @@ TEST_F(RmwPublishSubscribeTest, a_message_is_published_when_waking_up_the_subscr
     auto topic = create_test_topic();
     auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
     auto native_service =
-        native_node.service_builder(iox2::ServiceName::create(rmw::iox2::names::topic(topic.c_str()).c_str()).value())
+        native_node
+            .service_builder(
+                iox2::ServiceName::create(
+                    rmw::iox2::names::topic(topic.c_str(), "rmw_iceoryx2_cxx_test_msgs/msg/Defaults").c_str())
+                    .value())
             .event()
             .deadline(iox2::bb::Duration::from_nanos(1))
             .create();
@@ -1330,6 +1338,97 @@ TEST_F(RmwPublishSubscribeTest, volatile_subscription_gets_no_history) {
         received_count += taken;
     }
     EXPECT_EQ(received_count, 1);
+}
+
+TEST_F(RmwPublishSubscribeTest, creates_endpoints_of_another_type_on_a_topic) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    auto topic = create_test_topic();
+    ASSERT_NE(create_default_publisher<Strings>(topic), nullptr);
+    auto* first_type_subscription = create_default_subscriber<Strings>(topic);
+    ASSERT_NE(first_type_subscription, nullptr);
+    auto* publisher = create_default_publisher<Defaults>(topic);
+    ASSERT_NE(publisher, nullptr);
+    auto* subscription = create_default_subscriber<Defaults>(topic);
+    ASSERT_NE(subscription, nullptr);
+
+    const Defaults sent{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &sent, nullptr));
+    Defaults received{};
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take(subscription, &received, &taken, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(received, sent);
+
+    Strings other{};
+    bool other_taken{true};
+    ASSERT_RMW_OK(rmw_take(first_type_subscription, &other, &other_taken, nullptr));
+    EXPECT_FALSE(other_taken);
+}
+
+TEST_F(RmwPublishSubscribeTest, endpoints_of_another_type_meet_after_the_first_type_leaves) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    auto topic = create_test_topic();
+    auto publisher_options = rmw_get_default_publisher_options();
+    auto* first_type_publisher = rmw_create_publisher(
+        test_node(), test_type_support<Defaults>(), topic.c_str(), &rmw_qos_profile_default, &publisher_options);
+    ASSERT_NE(first_type_publisher, nullptr);
+    auto* publisher = create_default_publisher<Strings>(topic);
+    ASSERT_NE(publisher, nullptr);
+    ASSERT_RMW_OK(rmw_destroy_publisher(test_node(), first_type_publisher));
+    auto* subscription = create_default_subscriber<Strings>(topic);
+    ASSERT_NE(subscription, nullptr);
+
+    const Strings sent{};
+    ASSERT_RMW_OK(rmw_publish(publisher, &sent, nullptr));
+    Strings received{};
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take(subscription, &received, &taken, nullptr));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(received, sent);
+}
+
+TEST_F(RmwPublishSubscribeTest, types_created_at_the_same_time_on_a_topic_all_start) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+
+    constexpr int ROUNDS = 50;
+    const std::array<const rosidl_message_type_support_t*, 4> types{test_type_support<Defaults>(),
+                                                                    test_type_support<Strings>(),
+                                                                    test_type_support<Defaults>(),
+                                                                    test_type_support<Strings>()};
+    std::array<rmw_node_t*, 4> nodes{};
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        nodes.at(i) = create_default_node("Creator" + std::to_string(i));
+        ASSERT_NE(nodes.at(i), nullptr);
+    }
+
+    const auto options = rmw_get_default_publisher_options();
+    for (int round = 0; round < ROUNDS; ++round) {
+        const auto topic = create_test_topic("_" + std::to_string(round));
+        std::array<rmw_publisher_t*, 4> publishers{};
+        std::atomic<size_t> ready{0};
+        std::vector<std::thread> threads;
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            threads.emplace_back([&, i] {
+                ++ready;
+                while (ready.load() < nodes.size()) {
+                }
+                publishers.at(i) =
+                    rmw_create_publisher(nodes.at(i), types.at(i), topic.c_str(), &rmw_qos_profile_default, &options);
+            });
+        }
+        for (auto& thread : threads) {
+            thread.join();
+        }
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            ASSERT_NE(publishers.at(i), nullptr) << "round " << round << " publisher " << i;
+            ASSERT_RMW_OK(rmw_destroy_publisher(nodes.at(i), publishers.at(i)));
+        }
+    }
 }
 
 TEST_F(RmwPublishSubscribeQosEnvTest, depth_above_the_maximum_is_capped) {

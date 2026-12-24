@@ -207,16 +207,24 @@ public:
 private:
     enum class EndpointKind : uint8_t { PUBLISHER, SUBSCRIBER, SERVER, CLIENT };
 
+    /// Every type of a topic that has a service.
+    auto types_of_topic(const std::string& topic) -> ::iox2::bb::Expected<std::vector<TopicInfo>, ErrorType>;
+
     /// Shared implementation of `count_publishers`/`count_subscribers`: opens the
-    /// topic's existing service and reads the requested endpoint count from its
-    /// dynamic config. The payload type details are read from the registry so the
-    /// service can be opened without the original typesupport.
+    /// existing service of every type of the topic and sums the requested endpoint
+    /// count of their dynamic configs. The payload type details are read from the
+    /// registry so a service can be opened without the original typesupport.
     auto count_endpoints(const std::string& topic, EndpointKind kind) -> ::iox2::bb::Expected<size_t, ErrorType>;
 
-    /// Shared implementation of `publishers_info`/`subscriptions_info`: opens the
-    /// topic's existing service and describes each connected endpoint of the
-    /// requested kind, resolving node ids to names via the node registry.
+    /// Shared implementation of `publishers_info`/`subscriptions_info`: collects
+    /// the endpoints of every type of the topic.
     auto endpoints_info(const std::string& topic, EndpointKind kind)
+        -> ::iox2::bb::Expected<std::vector<EndpointInfo>, ErrorType>;
+
+    /// Opens the existing service of a type on a topic and describes each
+    /// connected endpoint of the requested kind, resolving node ids to names via
+    /// the node registry.
+    auto typed_endpoints_info(const TopicInfo& topic, EndpointKind kind)
         -> ::iox2::bb::Expected<std::vector<EndpointInfo>, ErrorType>;
 
     /// Shared implementation of `publishers_by_node`/`subscriptions_by_node`:

@@ -78,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .open_or_create()?;
     let listener = event.listener_builder().create()?;
 
-    let waitset = WaitSetBuilder::new().create::<ipc::Service>()?;
+    let waitset = node.waitset_builder().create()?;
     let listener_guard = waitset.attach_notification(&listener)?;
 
     let on_event = |id: WaitSetAttachmentId<ipc::Service>| -> CallbackProgression {

@@ -23,7 +23,8 @@ application exchanging `TransmissionData` over shared memory.
                 v                                             v
    +----------------------------------------------------------------+
    |               iceoryx2 shared memory                           |
-   |               service: ros2://topics/transmission_data         |
+   |               service: ros2://topics/transmission_data?type=   |
+   |   rmw_iceoryx2_interoperation_demo_msgs/msg/TransmissionData   |
    +----------------------------------------------------------------+
 ```
 
@@ -37,9 +38,10 @@ application exchanging `TransmissionData` over shared memory.
 
 ## Binaries
 
-All operate on the iceoryx2 service name `ros2://topics/transmission_data` (ROS topic
-`/transmission_data`): a publish-subscribe service for the payload and an event service
-for send notifications.
+All operate on the iceoryx2 service name
+`ros2://topics/transmission_data?type=rmw_iceoryx2_interoperation_demo_msgs/msg/TransmissionData`
+(ROS topic `/transmission_data` and its type): a publish-subscribe service for the
+payload and an event service for send notifications.
 
 | Binary            | Package                                  | iceoryx2 services                              |
 | ----------------- | ---------------------------------------- | --------------------------------------------- |

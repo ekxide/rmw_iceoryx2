@@ -18,7 +18,8 @@ pub use rmw_iceoryx2_interoperability::MessageInfoHeader;
 
 pub mod pretty;
 
-pub const SERVICE_NAME: &str = "ros2://topics/transmission_data";
+pub const SERVICE_NAME: &str =
+    "ros2://topics/transmission_data?type=rmw_iceoryx2_interoperation_demo_msgs/msg/TransmissionData";
 
 /// System-time nanoseconds since the Unix epoch, matching the clock `rmw_iceoryx2` stamps into
 /// `MessageInfoHeader::source_timestamp` (`rcutils_system_time_now`).

@@ -29,6 +29,7 @@
 #include "rmw_iceoryx2_cxx/impl/runtime/graph.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/publisher.hpp"
 #include "rmw_iceoryx2_cxx_test_msgs/msg/defaults.hpp"
+#include "rmw_iceoryx2_cxx_test_msgs/msg/strings.hpp"
 #include "rmw_iceoryx2_cxx_test_msgs/srv/basic_types.hpp"
 #include "testing/assertions.hpp"
 #include "testing/base.hpp"
@@ -38,6 +39,7 @@
 #include <map>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -91,6 +93,19 @@ protected:
             }
         }
         return nullptr;
+    }
+
+    std::vector<std::string> types_of_topic(const rmw_names_and_types_t& names_and_types, const std::string& topic) {
+        std::vector<std::string> types{};
+        for (size_t i = 0; i < names_and_types.names.size; ++i) {
+            if (topic == names_and_types.names.data[i]) {
+                for (size_t j = 0; j < names_and_types.types[i].size; ++j) {
+                    types.emplace_back(names_and_types.types[i].data[j]);
+                }
+                break;
+            }
+        }
+        return types;
     }
 
     bool gid_is_nonzero(const uint8_t (&gid)[RMW_GID_STORAGE_SIZE]) {
@@ -284,7 +299,9 @@ TEST_F(RmwGraphTest, names_publishers_of_unknown_nodes_as_unknown) {
     ASSERT_NE(create_default_publisher<Defaults>(topic), nullptr);
 
     auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
-    auto service_name = iox2::ServiceName::create(("ros2://topics" + topic).c_str()).value();
+    auto service_name = iox2::ServiceName::create(
+                            rmw::iox2::names::topic(topic.c_str(), "rmw_iceoryx2_cxx_test_msgs/msg/Defaults").c_str())
+                            .value();
     auto details = iox2::Service<iox2::ServiceType::Ipc>::details(
         service_name, native_node.config(), iox2::MessagingPattern::PublishSubscribe);
     ASSERT_TRUE(details.has_value());
@@ -368,7 +385,9 @@ TEST_F(RmwGraphTest, endpoint_info_reports_the_topic_qos_for_ports_without_an_en
     ASSERT_NE(create_publisher<Defaults>(topic, topic_qos), nullptr);
 
     auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
-    auto service_name = iox2::ServiceName::create(("ros2://topics" + topic).c_str()).value();
+    auto service_name = iox2::ServiceName::create(
+                            rmw::iox2::names::topic(topic.c_str(), "rmw_iceoryx2_cxx_test_msgs/msg/Defaults").c_str())
+                            .value();
     auto details = iox2::Service<iox2::ServiceType::Ipc>::details(
         service_name, native_node.config(), iox2::MessagingPattern::PublishSubscribe);
     ASSERT_TRUE(details.has_value());
@@ -472,6 +491,98 @@ TEST_F(RmwGraphTest, can_get_topic_names_and_types) {
     EXPECT_STREQ(first_type_of_topic(topic_names_and_types, test_topic_c.c_str()), expected_type);
 
     ASSERT_RMW_OK(rmw_names_and_types_fini(&topic_names_and_types));
+}
+
+TEST_F(RmwGraphTest, lists_every_type_of_a_topic_under_one_name) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+    const std::vector<std::string> types{"rmw_iceoryx2_cxx_test_msgs/msg/Defaults",
+                                         "rmw_iceoryx2_cxx_test_msgs/msg/Strings"};
+
+    auto topic = create_test_topic("/TwoTypes");
+    ASSERT_NE(create_default_publisher<Defaults>(topic), nullptr);
+    ASSERT_NE(create_default_publisher<Strings>(topic), nullptr);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto names_and_types = rmw_get_zero_initialized_names_and_types();
+    ASSERT_RMW_OK(rmw_get_topic_names_and_types(test_node(), &allocator, false, &names_and_types));
+    EXPECT_EQ(types_of_topic(names_and_types, topic), types);
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+
+    ASSERT_RMW_OK(rmw_get_publisher_names_and_types_by_node(
+        test_node(), &allocator, test_node()->name, test_node()->namespace_, false, &names_and_types));
+    EXPECT_EQ(types_of_topic(names_and_types, topic), types);
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+
+    size_t count{};
+    ASSERT_RMW_OK(rmw_count_publishers(test_node(), topic.c_str(), &count));
+    EXPECT_EQ(count, types.size());
+
+    auto info = rmw_get_zero_initialized_topic_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_publishers_info_by_topic(test_node(), &allocator, topic.c_str(), false, &info));
+    std::vector<std::string> info_types{};
+    for (size_t i = 0; i < info.size; ++i) {
+        info_types.emplace_back(info.info_array[i].topic_type);
+    }
+    EXPECT_EQ(info_types, types);
+    ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&info, &allocator));
+}
+
+TEST_F(RmwGraphTest, counts_a_subscription_of_another_type_on_a_topic) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    using rmw_iceoryx2_cxx_test_msgs::msg::Strings;
+    constexpr size_t SUBSCRIPTIONS{1};
+
+    auto topic = create_test_topic("/OtherTypeSubscription");
+    ASSERT_NE(create_default_publisher<Defaults>(topic), nullptr);
+    ASSERT_NE(create_default_subscriber<Strings>(topic), nullptr);
+
+    size_t count{};
+    ASSERT_RMW_OK(rmw_count_subscribers(test_node(), topic.c_str(), &count));
+    EXPECT_EQ(count, SUBSCRIPTIONS);
+}
+
+TEST_F(RmwGraphTest, topic_services_without_a_topic_and_a_type_are_skipped) {
+    const auto without_type = create_test_topic("/WithoutType");
+    const auto empty_type = create_test_topic("/EmptyType");
+    const auto empty_topic_type = create_test_topic("/EmptyTopic");
+
+    auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
+    auto create_native_service = [&](const std::string& name) {
+        return native_node.service_builder(iox2::ServiceName::create(name.c_str()).value())
+            .publish_subscribe<uint64_t>()
+            .create();
+    };
+    auto first = create_native_service("ros2://topics" + without_type);
+    auto second = create_native_service(rmw::iox2::names::topic(empty_type.c_str(), ""));
+    auto third = create_native_service(rmw::iox2::names::topic("", empty_topic_type));
+    ASSERT_TRUE(first.has_value());
+    ASSERT_TRUE(second.has_value());
+    ASSERT_TRUE(third.has_value());
+    auto native_publisher = first.value().publisher_builder().create();
+    ASSERT_TRUE(native_publisher.has_value());
+
+    auto allocator = rcutils_get_default_allocator();
+    auto names_and_types = rmw_get_zero_initialized_names_and_types();
+    ASSERT_RMW_OK(rmw_get_topic_names_and_types(test_node(), &allocator, false, &names_and_types));
+    for (size_t i = 0; i < names_and_types.names.size; ++i) {
+        const std::string name{names_and_types.names.data[i]};
+        EXPECT_FALSE(name.empty());
+        EXPECT_EQ(name.find(without_type), std::string::npos) << name;
+        EXPECT_EQ(name.find(empty_type), std::string::npos) << name;
+    }
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+
+    for (const auto& topic : {without_type, empty_type}) {
+        size_t count{1};
+        ASSERT_RMW_OK(rmw_count_publishers(test_node(), topic.c_str(), &count));
+        EXPECT_EQ(count, 0U);
+
+        auto info = rmw_get_zero_initialized_topic_endpoint_info_array();
+        ASSERT_RMW_OK(rmw_get_publishers_info_by_topic(test_node(), &allocator, topic.c_str(), false, &info));
+        EXPECT_EQ(info.size, 0U);
+        ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&info, &allocator));
+    }
 }
 
 TEST_F(RmwGraphTest, nodes_and_topics_of_another_domain_are_not_listed) {
@@ -819,7 +930,7 @@ TEST_F(RmwGraphTest, names_and_types_by_node_skip_topics_that_cannot_be_opened) 
     create_default_publisher<Defaults>(published_topic);
 
     auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
-    auto native_service_name = "ros2://topics" + create_test_topic("/Native");
+    auto native_service_name = rmw::iox2::names::topic(create_test_topic("/Native").c_str(), "uint64_t");
     auto native_service = native_node.service_builder(iox2::ServiceName::create(native_service_name.c_str()).value())
                               .publish_subscribe<uint64_t>()
                               .create();

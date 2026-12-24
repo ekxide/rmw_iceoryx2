@@ -39,7 +39,7 @@ Publisher::Publisher(CreationLock,
     , m_typesupport{type_support}
     , m_unserialized_size{::rmw::iox2::message_size(type_support)}
     , m_is_self_contained{::rmw::iox2::is_self_contained(type_support)}
-    , m_service_name{::rmw::iox2::names::topic(topic)}
+    , m_service_name{::rmw::iox2::names::topic(topic, ::rmw::iox2::message_type_name(type_support))}
     , m_qos{qos}
     , m_events{node.iox2(), node.context().graph_change_handler(), [this] {
                    std::set<Events::Gid> gids;

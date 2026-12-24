@@ -32,8 +32,8 @@ std::string node(const uint32_t context_id, const char* name, const char* node_n
     return full_name;
 }
 
-std::string topic(const char* topic) {
-    return "ros2://topics" + std::string(topic);
+std::string topic(const char* topic, const std::string& type) {
+    return "ros2://topics" + std::string(topic) + TYPE_MARKER + type;
 }
 
 std::string graph() {

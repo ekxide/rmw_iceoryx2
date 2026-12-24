@@ -151,7 +151,8 @@ rmw_publisher_t* rmw_create_publisher(const rmw_node_t* rmw_node,
             if (construct_result.error() == PublisherImpl::ErrorType::QOS_INCOMPATIBLE) {
                 auto service_details =
                     node_data.value()->node.value().iox2().lookup_service<Iceoryx2::ServiceType::Ipc>(
-                        ::rmw::iox2::names::topic(topic_name), Iceoryx2::MessagingPattern::PublishSubscribe);
+                        ::rmw::iox2::names::topic(topic_name, ::rmw::iox2::message_type_name(type_support)),
+                        Iceoryx2::MessagingPattern::PublishSubscribe);
                 if (!service_details.has_value()) {
                     RMW_IOX2_CHAIN_ERROR_MSG_WITH_FORMAT_STRING(
                         "QoS mismatch on '%s' (failed to look up service details)", topic_name);
