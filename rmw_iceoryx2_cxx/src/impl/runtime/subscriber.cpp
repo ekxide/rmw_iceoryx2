@@ -139,8 +139,8 @@ auto Subscriber::receive_next() -> ::iox2::bb::Expected<::iox2::bb::Optional<Ice
     return result;
 }
 
-auto Subscriber::events() -> ::iox2::bb::Expected<Events*, Events::ErrorType> {
-    if (auto listening = m_events.listen(); !listening.has_value()) {
+auto Subscriber::events(rmw_event_type_t event_type) -> ::iox2::bb::Expected<Events*, Events::ErrorType> {
+    if (auto listening = m_events.listen(event_type); !listening.has_value()) {
         return ::iox2::bb::err(listening.error());
     }
     return &m_events;
