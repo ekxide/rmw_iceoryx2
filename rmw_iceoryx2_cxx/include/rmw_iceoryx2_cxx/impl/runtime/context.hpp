@@ -20,6 +20,7 @@
 #include "rmw_iceoryx2_cxx/impl/runtime/graph_change_handler.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/guard_condition.hpp"
 
+#include <atomic>
 #include <memory>
 
 class rmw_context_impl_s;
@@ -129,6 +130,13 @@ public:
     /// @return The handler, shared with the registrations so that it outlives a shut down context
     auto graph_change_handler() const -> const std::shared_ptr<::rmw::iox2::GraphChangeHandler>&;
 
+    /// @brief Mark this context as shut down, its entities keep working until they are destroyed
+    auto shutdown() -> void;
+
+    /// @brief Check whether this context was shut down
+    /// @return True once shutdown() was called
+    auto is_shutdown() const -> bool;
+
 private:
     // m_id is logically const after construction. The `const` qualifier is omitted
     // only because the explicit move-assignment operator needs to overwrite it.
@@ -140,6 +148,7 @@ private:
     std::shared_ptr<::rmw::iox2::CallbackThread> m_callback_thread;
     std::shared_ptr<::rmw::iox2::GraphChangeHandler> m_graph_change_handler;
     ::iox2::bb::Optional<::rmw::iox2::CallbackThread::Registration> m_graph_change_callback_registration;
+    std::atomic<bool> m_is_shutdown{false};
 };
 }
 

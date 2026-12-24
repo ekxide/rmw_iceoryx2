@@ -74,6 +74,7 @@
 * Free the security and discovery options when init options are finalized [#157](https://github.com/ekxide/rmw_iceoryx2/issues/157)
 * Fail `rmw_init` when security is enforced, since security is not supported [#157](https://github.com/ekxide/rmw_iceoryx2/issues/157)
 * Fix a node that hangs in `rmw_shutdown` or stops calling callbacks after a signal [#161](https://github.com/ekxide/rmw_iceoryx2/issues/161)
+* Keep a context usable until `rmw_context_fini`, so a node no longer aborts or hangs on Ctrl-C [#166](https://github.com/ekxide/rmw_iceoryx2/issues/166)
 
 ### Refactoring
 

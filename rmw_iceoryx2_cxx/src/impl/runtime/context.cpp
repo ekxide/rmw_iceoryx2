@@ -89,7 +89,8 @@ rmw_context_impl_s::rmw_context_impl_s(rmw_context_impl_s&& other) noexcept
     , m_options{std::move(other.m_options)}
     , m_callback_thread{std::move(other.m_callback_thread)}
     , m_graph_change_handler{std::move(other.m_graph_change_handler)}
-    , m_graph_change_callback_registration{std::move(other.m_graph_change_callback_registration)} {
+    , m_graph_change_callback_registration{std::move(other.m_graph_change_callback_registration)}
+    , m_is_shutdown{other.m_is_shutdown.load()} {
 }
 
 auto rmw_context_impl_s::operator=(rmw_context_impl_s&& other) noexcept -> rmw_context_impl_s& {
@@ -101,6 +102,7 @@ auto rmw_context_impl_s::operator=(rmw_context_impl_s&& other) noexcept -> rmw_c
         m_callback_thread = std::move(other.m_callback_thread);
         m_graph_change_handler = std::move(other.m_graph_change_handler);
         m_graph_change_callback_registration = std::move(other.m_graph_change_callback_registration);
+        m_is_shutdown = other.m_is_shutdown.load();
     }
     return *this;
 }
@@ -133,4 +135,12 @@ auto rmw_context_impl_s::callback_thread() const -> const std::shared_ptr<::rmw:
 
 auto rmw_context_impl_s::graph_change_handler() const -> const std::shared_ptr<::rmw::iox2::GraphChangeHandler>& {
     return m_graph_change_handler;
+}
+
+auto rmw_context_impl_s::shutdown() -> void {
+    m_is_shutdown = true;
+}
+
+auto rmw_context_impl_s::is_shutdown() const -> bool {
+    return m_is_shutdown;
 }
