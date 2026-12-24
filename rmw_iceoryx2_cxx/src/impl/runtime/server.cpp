@@ -11,11 +11,13 @@
 
 #include "iox2/bb/into.hpp"
 #include "rcutils/time.h"
+#include "rmw_iceoryx2_cxx/impl/common/attributes.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/log.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/message_info_header.hpp"
+#include "rmw_iceoryx2_cxx/impl/qos/port_name.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/payload_layout.hpp"
 
 #include <algorithm>
@@ -46,11 +48,18 @@ Server::Server(CreationLock,
 
     const auto& options = node.context().options();
 
+    auto iox2_attributes = TryConvert<::iox2::AttributeVerifier>::from(::rmw::iox2::service_type_hash(m_typesupport));
+    if (!iox2_attributes.has_value()) {
+        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        return;
+    }
+
     auto iox2_service = node.iox2().open_or_create_request_response_service<Payload, UserHeader>(
         iox2_service_name.value(),
         ::rmw::iox2::payload_type_details(m_typesupport->request_typesupport),
         ::rmw::iox2::payload_type_details(m_typesupport->response_typesupport),
-        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)));
+        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)),
+        iox2_attributes.value());
 
     if (!iox2_service.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service.error()));
@@ -58,8 +67,21 @@ Server::Server(CreationLock,
         return;
     }
 
+    auto resolved_qos = TryConvert<Qos>::from(m_qos, ProfileKind::SERVICE);
+    if (!resolved_qos.has_value()) {
+        error.emplace(ErrorType::SERVER_CREATION_FAILURE);
+        return;
+    }
+    auto iox2_port_name = port_name::encode(resolved_qos.value());
+    if (!iox2_port_name.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));
+        error.emplace(ErrorType::SERVER_CREATION_FAILURE);
+        return;
+    }
+
     auto iox2_server = iox2_service.value()
                            .server_builder()
+                           .name(iox2_port_name.value())
                            .initial_max_slice_len(m_is_response_self_contained ? SELF_CONTAINED_PAYLOAD_ELEMENT_COUNT
                                                                                : m_unserialized_response_size)
                            .allocation_strategy(::iox2::AllocationStrategy::PowerOfTwo)

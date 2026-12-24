@@ -11,6 +11,7 @@
 #define RMW_IOX2_MIDDLEWARE_ICEORYX2_HPP_
 
 #include "iox2/active_request.hpp"
+#include "iox2/attribute_verifier.hpp"
 #include "iox2/bb/optional.hpp"
 #include "iox2/client.hpp"
 #include "iox2/legacy/type_traits.hpp"
@@ -254,12 +255,14 @@ public:
     /// @param[in] request_type Type details of the request payload
     /// @param[in] response_type Type details of the response payload
     /// @param[in] limits Limits of the service when it is created
+    /// @param[in] attributes Attributes the service must have, defined when it is created
     /// @return The request-response service or the error of creating it
     template <typename Payload, typename UserHeader>
     auto open_or_create_request_response_service(const ServiceName& service_name,
                                                  const ::iox2::TypeDetail& request_type,
                                                  const ::iox2::TypeDetail& response_type,
-                                                 const RequestResponseLimits& limits)
+                                                 const RequestResponseLimits& limits,
+                                                 const ::iox2::AttributeVerifier& attributes)
         -> ::iox2::bb::Expected<InterProcess::RequestResponseService<Payload, UserHeader>,
                                 ::iox2::RequestResponseOpenOrCreateError>;
 
@@ -333,7 +336,8 @@ template <typename Payload, typename UserHeader>
 auto Iceoryx2::open_or_create_request_response_service(const ServiceName& service_name,
                                                        const ::iox2::TypeDetail& request_type,
                                                        const ::iox2::TypeDetail& response_type,
-                                                       const RequestResponseLimits& limits)
+                                                       const RequestResponseLimits& limits,
+                                                       const ::iox2::AttributeVerifier& attributes)
     -> ::iox2::bb::Expected<InterProcess::RequestResponseService<Payload, UserHeader>,
                             ::iox2::RequestResponseOpenOrCreateError> {
     constexpr uint32_t OPEN_ATTEMPTS = 2U;
@@ -349,7 +353,7 @@ auto Iceoryx2::open_or_create_request_response_service(const ServiceName& servic
     };
     for (uint32_t attempt = 1U;; ++attempt) {
         auto open_builder = service_builder();
-        auto opened = open_builder.resume_build().open();
+        auto opened = open_builder.resume_build().open_with_attributes(attributes);
         if (opened.has_value()) {
             return std::move(opened.value());
         }
@@ -360,7 +364,7 @@ auto Iceoryx2::open_or_create_request_response_service(const ServiceName& servic
                            .max_nodes(limits.m_max_nodes)
                            .max_active_requests_per_client(limits.m_max_active_requests_per_client)
                            .max_response_buffer_size(limits.m_max_response_buffer_size)
-                           .open_or_create();
+                           .open_or_create_with_attributes(attributes);
         if (created.has_value()) {
             return created;
         }

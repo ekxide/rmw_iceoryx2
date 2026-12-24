@@ -21,6 +21,9 @@ using namespace rmw::iox2::testing;
 using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
 using rmw_iceoryx2_cxx_test_msgs::srv::Empty;
 
+constexpr uint8_t TYPE_HASH_VERSION = 1;
+constexpr rosidl_type_hash_t ANOTHER_TYPE_HASH{TYPE_HASH_VERSION, {}};
+
 class RmwServiceTest : public TestBase
 {
 protected:
@@ -51,6 +54,16 @@ TEST_F(RmwServiceTest, two_servers_can_serve_the_same_service) {
 TEST_F(RmwServiceTest, rejects_a_different_service_type_under_the_same_name) {
     RMW_ASSERT_NE(create_service<BasicTypes>(create_test_topic()), nullptr);
     EXPECT_EQ(create_service<Empty>(create_test_topic()), nullptr);
+    rcutils_reset_error();
+}
+
+TEST_F(RmwServiceTest, rejects_another_type_hash_under_the_same_name) {
+    RMW_ASSERT_NE(create_service<BasicTypes>(create_test_topic()), nullptr);
+    auto type_support = *test_service_type_support<BasicTypes>();
+    type_support.get_type_hash_func = [](const rosidl_service_type_support_t*) { return &ANOTHER_TYPE_HASH; };
+    EXPECT_EQ(
+        rmw_create_service(test_node(), &type_support, create_test_topic().c_str(), &rmw_qos_profile_services_default),
+        nullptr);
     rcutils_reset_error();
 }
 

@@ -188,6 +188,8 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
                                 const std::vector<::rmw::iox2::ServiceEndpointInfo>& endpoints,
                                 rmw_endpoint_type_t endpoint_type,
                                 rcutils_allocator_t* allocator) -> rmw_ret_t {
+    using ::rmw::iox2::Convert;
+
     if (auto ret = rmw_service_endpoint_info_array_init_with_size(array, endpoints.size(), allocator);
         ret != RMW_RET_OK) {
         return ret;
@@ -199,6 +201,8 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
         const auto& endpoint = endpoints[index];
         auto* info = &array->info_array[index];
 
+        auto qos_profile =
+            endpoint.qos.has_value() ? Convert<rmw_qos_profile_t>::from(endpoint.qos.value()) : rmw_qos_profile_unknown;
         auto ret = rmw_service_endpoint_info_set_node_name(info, endpoint.node_name.c_str(), allocator);
         if (ret != RMW_RET_OK) {
             return ret;
@@ -208,6 +212,10 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
             return ret;
         }
         ret = rmw_service_endpoint_info_set_service_type(info, endpoint.service_type.c_str(), allocator);
+        if (ret != RMW_RET_OK) {
+            return ret;
+        }
+        ret = rmw_service_endpoint_info_set_service_type_hash(info, &endpoint.type_hash);
         if (ret != RMW_RET_OK) {
             return ret;
         }
@@ -223,7 +231,7 @@ auto fill_service_endpoint_info(rmw_service_endpoint_info_array_t* array,
         if (ret != RMW_RET_OK) {
             return ret;
         }
-        ret = rmw_service_endpoint_info_set_qos_profiles(info, &rmw_qos_profile_unknown, 1, allocator);
+        ret = rmw_service_endpoint_info_set_qos_profiles(info, &qos_profile, 1, allocator);
         if (ret != RMW_RET_OK) {
             return ret;
         }
