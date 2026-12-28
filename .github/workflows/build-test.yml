@@ -209,3 +209,30 @@ jobs:
           path: |
             ${{ env.WORKSPACE_DIR }}/build/*/test_results/*/*.xml
             ${{ env.WORKSPACE_DIR }}/log/**/test*.log
+
+      - name: Build examples and benchmark
+        run: |
+          cd $WORKSPACE_DIR
+          . /opt/ros/rolling/setup.sh
+          just -f src/rmw_iceoryx2/justfile build-rmw \
+            rmw_iceoryx2_talker_demo_nodes \
+            rmw_iceoryx2_interoperation_demo_nodes \
+            rmw_iceoryx2_api_benchmarks
+
+      - name: Check native nodes of examples and benchmark
+        run: |
+          cd $WORKSPACE_DIR
+          . /opt/ros/rolling/setup.sh
+          {
+            echo '[patch.crates-io]'
+            echo "iceoryx2.path = \"$PWD/src/iceoryx2/iceoryx2\""
+            echo "rmw_iceoryx2_interoperability.path = \"$PWD/src/rmw_iceoryx2/rmw_iceoryx2_interoperability\""
+            for crate in /opt/ros/rolling/share/*/rust $PWD/install/*/share/*/rust; do
+              echo "$(basename "$(dirname "$crate")").path = \"$crate\""
+            done
+          } > native-nodes.toml
+          for nodes in \
+            examples/iceoryx2_interoperation/iceoryx2_interoperation_demo_nodes \
+            benchmark/iceoryx2_benchmark_nodes; do
+            cargo check --config native-nodes.toml --manifest-path src/rmw_iceoryx2/$nodes/Cargo.toml
+          done
