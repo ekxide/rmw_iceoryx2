@@ -53,6 +53,9 @@ Server::Server(CreationLock,
         case ServiceError::SERVICE_CREATION_FAILURE:
             error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
             break;
+        case ServiceError::MISSING_TYPE_HASH:
+            error.emplace(ErrorType::MISSING_TYPE_HASH);
+            break;
         case ServiceError::ATTRIBUTE_DEFINITION_FAILURE:
             error.emplace(ErrorType::ATTRIBUTE_DEFINITION_FAILURE);
             break;

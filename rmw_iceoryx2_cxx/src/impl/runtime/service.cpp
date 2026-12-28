@@ -30,7 +30,7 @@ auto open_or_create_service(Node& node,
     const auto type_hash = ::rmw::iox2::service_type_hash(type_support);
     if (!type_hash.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("the type support provides no type hash");
-        return err(ServiceError::ATTRIBUTE_DEFINITION_FAILURE);
+        return err(ServiceError::MISSING_TYPE_HASH);
     }
     auto attributes = TryConvert<::iox2::AttributeVerifier>::from(type_hash.value());
     if (!attributes.has_value()) {
