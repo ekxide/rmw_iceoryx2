@@ -126,7 +126,7 @@ jobs:
         with:
           repository: ros2/test_interface_files
           path: src/test_interface_files
-          ref: rolling
+          ref: ${{ matrix.ros-distribution }}
 
       - name: Check out current ref
         uses: actions/checkout@v4
@@ -163,7 +163,7 @@ jobs:
       - name: Build workspace
         run: |
           cd $WORKSPACE_DIR
-          . /opt/ros/rolling/setup.sh
+          . /opt/ros/${{ matrix.ros-distribution }}/setup.sh
           just -f src/rmw_iceoryx2/justfile build-rmw \
             --cmake-args \
               -DCMAKE_C_COMPILER=${{ matrix.cc }} \
@@ -181,25 +181,36 @@ jobs:
       - name: Run tests
         run: |
           cd $WORKSPACE_DIR
-          . /opt/ros/rolling/setup.sh
+          . /opt/ros/${{ matrix.ros-distribution }}/setup.sh
           just -f src/rmw_iceoryx2/justfile test-rmw
 
-      # Enable once the rmw conformance tests are expected to pass.
-#     - name: Check out rmw conformance tests
-#       uses: actions/checkout@v4
-#       with:
-#         repository: ros2/rmw_implementation
-#         path: src/rmw_implementation
-#         ref: rolling
-#
-#     - name: Run rmw conformance tests
-#       run: |
-#         cd $WORKSPACE_DIR
-#         . /opt/ros/rolling/setup.sh
-#         rosdep update
-#         rosdep install -y --ignore-src --from-paths src/rmw_implementation/test_rmw_implementation
-#         just -f src/rmw_iceoryx2/justfile build-conformance
-#         just -f src/rmw_iceoryx2/justfile test-conformance
+      - name: Get the version of the installed rmw_implementation
+        id: rmw-implementation
+        run: |
+          version=$(dpkg-query -W -f '${Version}' ros-${{ matrix.ros-distribution }}-rmw-implementation)
+          echo "version=${version%%-*}" >> $GITHUB_OUTPUT
+
+      - name: Check out rmw conformance tests
+        uses: actions/checkout@v4
+        with:
+          repository: ros2/rmw_implementation
+          path: src/rmw_implementation
+          ref: ${{ steps.rmw-implementation.outputs.version }}
+          sparse-checkout: test_rmw_implementation
+
+      - name: Run rmw conformance tests
+        run: |
+          cd $WORKSPACE_DIR
+          . /opt/ros/${{ matrix.ros-distribution }}/setup.sh
+          rosdep update
+          rosdep install -y --ignore-src --from-paths src/rmw_implementation/test_rmw_implementation
+          . install/setup.sh
+          just -f src/rmw_iceoryx2/justfile build-conformance \
+            --cmake-args \
+              -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+              -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+              -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          just -f src/rmw_iceoryx2/justfile test-conformance
 
       - name: Upload test results
         if: always()
@@ -213,7 +224,7 @@ jobs:
       - name: Build examples and benchmark
         run: |
           cd $WORKSPACE_DIR
-          . /opt/ros/rolling/setup.sh
+          . /opt/ros/${{ matrix.ros-distribution }}/setup.sh
           just -f src/rmw_iceoryx2/justfile build-rmw \
             rmw_iceoryx2_talker_demo_nodes \
             rmw_iceoryx2_interoperation_demo_nodes \
@@ -222,12 +233,12 @@ jobs:
       - name: Check native nodes of examples and benchmark
         run: |
           cd $WORKSPACE_DIR
-          . /opt/ros/rolling/setup.sh
+          . /opt/ros/${{ matrix.ros-distribution }}/setup.sh
           {
             echo '[patch.crates-io]'
             echo "iceoryx2.path = \"$PWD/src/iceoryx2/iceoryx2\""
             echo "rmw_iceoryx2_interoperability.path = \"$PWD/src/rmw_iceoryx2/rmw_iceoryx2_interoperability\""
-            for crate in /opt/ros/rolling/share/*/rust $PWD/install/*/share/*/rust; do
+            for crate in /opt/ros/${{ matrix.ros-distribution }}/share/*/rust $PWD/install/*/share/*/rust; do
               echo "$(basename "$(dirname "$crate")").path = \"$crate\""
             done
           } > native-nodes.toml
