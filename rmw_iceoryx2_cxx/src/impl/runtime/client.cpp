@@ -16,7 +16,9 @@
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/introspection.hpp"
 #include "rmw_iceoryx2_cxx/impl/message/message_info_header.hpp"
+#include "rmw_iceoryx2_cxx/impl/qos/port_name.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/payload_layout.hpp"
+#include "rmw_iceoryx2_cxx/impl/runtime/service.hpp"
 
 #include <algorithm>
 
@@ -28,7 +30,7 @@ Client::Client(CreationLock,
                Node& node,
                const char* service,
                const rosidl_service_type_support_t* type_support,
-               const rmw_qos_profile_t& qos)
+               const Qos& qos)
     : m_callback_thread{node.context().callback_thread()}
     , m_service{service}
     , m_typesupport{type_support}
@@ -45,21 +47,29 @@ Client::Client(CreationLock,
     }
 
     const auto& options = node.context().options();
-
-    auto iox2_service = node.iox2().open_or_create_request_response_service<Payload, UserHeader>(
-        iox2_service_name.value(),
-        ::rmw::iox2::payload_type_details(m_typesupport->request_typesupport),
-        ::rmw::iox2::payload_type_details(m_typesupport->response_typesupport),
-        RequestResponseLimits{}.max_nodes(options.max_nodes_per_service.value_or(DEFAULT_MAX_NODES_PER_SERVICE)));
-
+    auto iox2_service = open_or_create_service(node, iox2_service_name.value(), m_typesupport);
     if (!iox2_service.has_value()) {
-        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service.error()));
-        error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+        switch (iox2_service.error()) {
+        case ServiceError::SERVICE_CREATION_FAILURE:
+            error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+            break;
+        case ServiceError::ATTRIBUTE_DEFINITION_FAILURE:
+            error.emplace(ErrorType::ATTRIBUTE_DEFINITION_FAILURE);
+            break;
+        }
+        return;
+    }
+
+    auto iox2_port_name = port_name::encode(m_qos);
+    if (!iox2_port_name.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));
+        error.emplace(ErrorType::PORT_NAME_CREATION_FAILURE);
         return;
     }
 
     auto iox2_client = iox2_service.value()
                            .client_builder()
+                           .name(iox2_port_name.value())
                            .initial_max_slice_len(m_is_request_self_contained ? SELF_CONTAINED_PAYLOAD_ELEMENT_COUNT
                                                                               : m_unserialized_request_size)
                            .allocation_strategy(::iox2::AllocationStrategy::PowerOfTwo)
@@ -162,7 +172,7 @@ auto Client::service_name() const -> const std::string& {
     return m_service_name;
 }
 
-auto Client::qos() const -> const rmw_qos_profile_t& {
+auto Client::qos() const -> const Qos& {
     return m_qos;
 }
 

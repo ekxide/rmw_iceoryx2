@@ -13,6 +13,7 @@
 #include "rmw/rmw.h"
 #include "rmw/validate_full_topic_name.h"
 #include "rmw_iceoryx2_cxx/impl/common/allocator.hpp"
+#include "rmw_iceoryx2_cxx/impl/common/attributes.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/create.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/ensure.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
@@ -46,10 +47,19 @@ rmw_service_t* rmw_create_service(const rmw_node_t* rmw_node,
     using ::rmw::iox2::deallocate;
     using ::rmw::iox2::destruct;
     using ::rmw::iox2::NodeData;
+    using ::rmw::iox2::ProfileKind;
+    using ::rmw::iox2::Qos;
     using ServerImpl = ::rmw::iox2::Server;
+    using ::rmw::iox2::TryConvert;
     using ::rmw::iox2::unsafe_cast;
 
     RMW_IOX2_LOG_DEBUG("Creating service '%s'", service_name);
+
+    auto resolved_qos = TryConvert<Qos>::from(*qos, ProfileKind::SERVICE);
+    if (!resolved_qos.has_value()) {
+        // Error already chained by TryConvert.
+        return nullptr;
+    }
 
     auto rmw_service = rmw_service_allocate();
     if (rmw_service == nullptr) {
@@ -81,7 +91,7 @@ rmw_service_t* rmw_create_service(const rmw_node_t* rmw_node,
         return nullptr;
     } else {
         if (auto result = create_in_place<ServerImpl>(
-                server_impl.value(), node_data.value()->node.value(), service_name, type_support, *qos);
+                server_impl.value(), node_data.value()->node.value(), service_name, type_support, resolved_qos.value());
             !result.has_value()) {
             destruct<ServerImpl>(server_impl.value());
             deallocate<ServerImpl>(server_impl.value());
@@ -253,6 +263,7 @@ rmw_ret_t rmw_service_request_subscription_get_actual_qos(const rmw_service_t* r
 
     // Implementation -------------------------------------------------------------------------------
     using ServerImpl = ::rmw::iox2::Server;
+    using ::rmw::iox2::Convert;
     using ::rmw::iox2::unsafe_cast;
 
     auto server_impl = unsafe_cast<ServerImpl*>(rmw_service->data);
@@ -261,7 +272,7 @@ rmw_ret_t rmw_service_request_subscription_get_actual_qos(const rmw_service_t* r
         return RMW_RET_ERROR;
     }
 
-    *qos = server_impl.value()->qos();
+    *qos = Convert<rmw_qos_profile_t>::from(server_impl.value()->qos());
 
     return RMW_RET_OK;
 }
@@ -274,6 +285,7 @@ rmw_ret_t rmw_service_response_publisher_get_actual_qos(const rmw_service_t* rmw
 
     // Implementation -------------------------------------------------------------------------------
     using ServerImpl = ::rmw::iox2::Server;
+    using ::rmw::iox2::Convert;
     using ::rmw::iox2::unsafe_cast;
 
     auto server_impl = unsafe_cast<ServerImpl*>(rmw_service->data);
@@ -282,7 +294,7 @@ rmw_ret_t rmw_service_response_publisher_get_actual_qos(const rmw_service_t* rmw
         return RMW_RET_ERROR;
     }
 
-    *qos = server_impl.value()->qos();
+    *qos = Convert<rmw_qos_profile_t>::from(server_impl.value()->qos());
 
     return RMW_RET_OK;
 }

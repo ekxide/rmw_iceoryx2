@@ -60,6 +60,22 @@ TEST_F(RmwClientTest, reports_the_requested_qos) {
     EXPECT_EQ(response_qos.reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
 }
 
+TEST_F(RmwClientTest, resolves_the_system_default_qos) {
+    auto* client = create_client<BasicTypes>(create_test_topic(), rmw_qos_profile_system_default);
+    RMW_ASSERT_NE(client, nullptr);
+
+    for (auto* get_actual_qos :
+         {&rmw_client_request_publisher_get_actual_qos, &rmw_client_response_subscription_get_actual_qos}) {
+        rmw_qos_profile_t qos = {};
+        ASSERT_RMW_OK(get_actual_qos(client, &qos));
+        EXPECT_EQ(qos.history, RMW_QOS_POLICY_HISTORY_KEEP_LAST);
+        EXPECT_NE(qos.depth, RMW_QOS_POLICY_DEPTH_SYSTEM_DEFAULT);
+        EXPECT_EQ(qos.reliability, RMW_QOS_POLICY_RELIABILITY_RELIABLE);
+        EXPECT_EQ(qos.durability, RMW_QOS_POLICY_DURABILITY_VOLATILE);
+        EXPECT_EQ(qos.liveliness, RMW_QOS_POLICY_LIVELINESS_AUTOMATIC);
+    }
+}
+
 TEST_F(RmwClientTest, server_is_available_only_while_a_server_exists) {
     auto* client = create_client<BasicTypes>(create_test_topic());
     RMW_ASSERT_NE(client, nullptr);

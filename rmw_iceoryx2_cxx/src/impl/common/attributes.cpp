@@ -456,28 +456,36 @@ auto TryConvert<Qos>::from(AttributeSetView attribute_set, ProfileKind kind) -> 
     return builder.build();
 }
 
-auto TryConvert<AttributeSpecifier>::from(const Qos& qos, const Optional<rosidl_type_hash_t>& type_hash)
+auto TryConvert<AttributeSpecifier>::from(const Qos& qos, const rosidl_type_hash_t& type_hash)
     -> Expected<AttributeSpecifier, QosError> {
     AttributeSpecifier specifier;
     if (!set_qos_attributes(specifier, qos)) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to define one or more QoS attributes on AttributeSpecifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);
     }
-    if (type_hash.has_value() && !set_type_hash_attribute(specifier, type_hash.value())) {
+    if (!set_type_hash_attribute(specifier, type_hash)) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to define type hash attribute on AttributeSpecifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);
     }
     return specifier;
 }
 
-auto TryConvert<AttributeVerifier>::from(const Qos& qos, const Optional<rosidl_type_hash_t>& type_hash)
+auto TryConvert<AttributeVerifier>::from(const Qos& qos, const rosidl_type_hash_t& type_hash)
     -> Expected<AttributeVerifier, QosError> {
-    AttributeVerifier verifier;
-    if (!set_qos_attributes(verifier, qos)) {
+    auto verifier = from(type_hash);
+    if (!verifier.has_value()) {
+        return verifier;
+    }
+    if (!set_qos_attributes(verifier.value(), qos)) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to require one or more QoS attributes on AttributeVerifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);
     }
-    if (type_hash.has_value() && !set_type_hash_attribute(verifier, type_hash.value())) {
+    return verifier;
+}
+
+auto TryConvert<AttributeVerifier>::from(const rosidl_type_hash_t& type_hash) -> Expected<AttributeVerifier, QosError> {
+    AttributeVerifier verifier;
+    if (!set_type_hash_attribute(verifier, type_hash)) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to require type hash attribute on AttributeVerifier");
         return err(QosError::ATTRIBUTE_DEFINITION_FAILURE);
     }

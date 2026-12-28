@@ -168,19 +168,22 @@ struct RMW_PUBLIC TryConvert<Qos>
 template <>
 struct RMW_PUBLIC TryConvert<::iox2::AttributeSpecifier>
 {
-    /// Fallible conversion of a service's QoS (and optionally its type hash) into
+    /// Fallible conversion of a service's QoS and type hash into
     /// the set of attributes defined when the service is created.
-    static auto from(const Qos& qos, const ::iox2::bb::Optional<rosidl_type_hash_t>& type_hash = ::iox2::bb::NULLOPT)
+    static auto from(const Qos& qos, const rosidl_type_hash_t& type_hash)
         -> ::iox2::bb::Expected<::iox2::AttributeSpecifier, QosError>;
 };
 
 template <>
 struct RMW_PUBLIC TryConvert<::iox2::AttributeVerifier>
 {
-    /// Fallible conversion of a service's QoS (and optionally its type hash) into
+    /// Fallible conversion of a service's QoS and type hash into
     /// the set of attributes required when the service is opened.
-    static auto from(const Qos& qos, const ::iox2::bb::Optional<rosidl_type_hash_t>& type_hash = ::iox2::bb::NULLOPT)
+    static auto from(const Qos& qos, const rosidl_type_hash_t& type_hash)
         -> ::iox2::bb::Expected<::iox2::AttributeVerifier, QosError>;
+    /// Fallible conversion of a type hash into the set of attributes required
+    /// when a service without QoS attributes is opened.
+    static auto from(const rosidl_type_hash_t& type_hash) -> ::iox2::bb::Expected<::iox2::AttributeVerifier, QosError>;
 };
 
 } // namespace rmw::iox2

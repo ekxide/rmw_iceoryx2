@@ -21,6 +21,9 @@ using namespace rmw::iox2::testing;
 using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
 using rmw_iceoryx2_cxx_test_msgs::srv::Empty;
 
+constexpr uint8_t TYPE_HASH_VERSION = 1;
+constexpr rosidl_type_hash_t ANOTHER_TYPE_HASH{TYPE_HASH_VERSION, {}};
+
 class RmwServiceTest : public TestBase
 {
 protected:
@@ -54,6 +57,25 @@ TEST_F(RmwServiceTest, rejects_a_different_service_type_under_the_same_name) {
     rcutils_reset_error();
 }
 
+TEST_F(RmwServiceTest, rejects_another_type_hash_under_the_same_name) {
+    RMW_ASSERT_NE(create_service<BasicTypes>(create_test_topic()), nullptr);
+    auto type_support = *test_service_type_support<BasicTypes>();
+    type_support.get_type_hash_func = [](const rosidl_service_type_support_t*) { return &ANOTHER_TYPE_HASH; };
+    EXPECT_EQ(
+        rmw_create_service(test_node(), &type_support, create_test_topic().c_str(), &rmw_qos_profile_services_default),
+        nullptr);
+    rcutils_reset_error();
+}
+
+TEST_F(RmwServiceTest, rejects_a_type_support_without_a_type_hash) {
+    auto type_support = *test_service_type_support<BasicTypes>();
+    type_support.get_type_hash_func = nullptr;
+    EXPECT_EQ(
+        rmw_create_service(test_node(), &type_support, create_test_topic().c_str(), &rmw_qos_profile_services_default),
+        nullptr);
+    rcutils_reset_error();
+}
+
 TEST_F(RmwServiceTest, reports_the_requested_qos) {
     auto profile = rmw_qos_profile_services_default;
     profile.depth = 7;
@@ -71,6 +93,22 @@ TEST_F(RmwServiceTest, reports_the_requested_qos) {
     ASSERT_RMW_OK(rmw_service_response_publisher_get_actual_qos(service, &response_qos));
     EXPECT_EQ(response_qos.depth, 7U);
     EXPECT_EQ(response_qos.reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
+}
+
+TEST_F(RmwServiceTest, resolves_the_system_default_qos) {
+    auto* service = create_service<BasicTypes>(create_test_topic(), rmw_qos_profile_system_default);
+    RMW_ASSERT_NE(service, nullptr);
+
+    for (auto* get_actual_qos :
+         {&rmw_service_request_subscription_get_actual_qos, &rmw_service_response_publisher_get_actual_qos}) {
+        rmw_qos_profile_t qos = {};
+        ASSERT_RMW_OK(get_actual_qos(service, &qos));
+        EXPECT_EQ(qos.history, RMW_QOS_POLICY_HISTORY_KEEP_LAST);
+        EXPECT_NE(qos.depth, RMW_QOS_POLICY_DEPTH_SYSTEM_DEFAULT);
+        EXPECT_EQ(qos.reliability, RMW_QOS_POLICY_RELIABILITY_RELIABLE);
+        EXPECT_EQ(qos.durability, RMW_QOS_POLICY_DURABILITY_VOLATILE);
+        EXPECT_EQ(qos.liveliness, RMW_QOS_POLICY_LIVELINESS_AUTOMATIC);
+    }
 }
 
 } // namespace

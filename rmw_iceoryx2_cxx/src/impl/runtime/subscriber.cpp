@@ -56,11 +56,23 @@ Subscriber::Subscriber(CreationLock,
     const auto& options = node.context().options();
     auto iox2_pubsub_service = open_or_create_topic(node, m_service_name, m_typesupport, m_qos);
     if (!iox2_pubsub_service.has_value()) {
-        if (iox2_pubsub_service.error() == TopicError::QOS_INCOMPATIBLE) {
+        switch (iox2_pubsub_service.error()) {
+        case TopicError::SERVICE_NAME_CREATION_FAILURE:
+            error.emplace(ErrorType::SERVICE_NAME_CREATION_FAILURE);
+            break;
+        case TopicError::SERVICE_CREATION_FAILURE:
+            error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+            break;
+        case TopicError::ATTRIBUTE_DEFINITION_FAILURE:
+            error.emplace(ErrorType::ATTRIBUTE_DEFINITION_FAILURE);
+            break;
+        case TopicError::QOS_DECODING_FAILURE:
+            error.emplace(ErrorType::QOS_DECODING_FAILURE);
+            break;
+        case TopicError::QOS_INCOMPATIBLE:
             // Caller (the rmw C API layer) formats the per-key diff.
             error.emplace(ErrorType::QOS_INCOMPATIBLE);
-        } else {
-            error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
+            break;
         }
         return;
     }
@@ -83,7 +95,7 @@ Subscriber::Subscriber(CreationLock,
     auto iox2_port_name = port_name::encode(m_qos);
     if (!iox2_port_name.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_port_name.error()));
-        error.emplace(ErrorType::SUBSCRIBER_CREATION_FAILURE);
+        error.emplace(ErrorType::PORT_NAME_CREATION_FAILURE);
         return;
     }
     auto iox2_subscriber = iox2_pubsub_service.value()

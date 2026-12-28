@@ -79,6 +79,7 @@ add_library(${PROJECT_NAME} SHARED
   src/impl/runtime/payload_layout.cpp
   src/impl/runtime/publisher.cpp
   src/impl/runtime/server.cpp
+  src/impl/runtime/service.cpp
   src/impl/runtime/subscriber.cpp
   src/impl/runtime/topic.cpp
   src/impl/runtime/waitset.cpp

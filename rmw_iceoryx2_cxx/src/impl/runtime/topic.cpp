@@ -57,7 +57,13 @@ auto open_or_create_topic(Node& node,
     auto iox2_service_name = Iceoryx2::ServiceName::create(service_name.c_str());
     if (!iox2_service_name.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(iox2_service_name.error()));
-        return err(TopicError::SERVICE_CREATION_FAILURE);
+        return err(TopicError::SERVICE_NAME_CREATION_FAILURE);
+    }
+
+    const auto type_hash = ::rmw::iox2::message_type_hash(type_support);
+    if (!type_hash.has_value()) {
+        RMW_IOX2_CHAIN_ERROR_MSG("the type support provides no type hash");
+        return err(TopicError::ATTRIBUTE_DEFINITION_FAILURE);
     }
 
     const auto& options = node.context().options();
@@ -68,7 +74,7 @@ auto open_or_create_topic(Node& node,
     for (uint32_t attempt = 1U;; ++attempt) {
         auto existing_qos = existing_topic_qos(node.iox2(), service_name);
         if (!existing_qos.has_value()) {
-            return err(TopicError::SERVICE_CREATION_FAILURE);
+            return err(TopicError::QOS_DECODING_FAILURE);
         }
 
         // Adopt QoS settings from existing service in adoptive matching mode.
@@ -87,11 +93,10 @@ auto open_or_create_topic(Node& node,
         }
 
         // The type hash is stored alongside QoS so graph introspection can report it.
-        auto verifier =
-            TryConvert<::iox2::AttributeVerifier>::from(service_qos, ::rmw::iox2::message_type_hash(type_support));
+        auto verifier = TryConvert<::iox2::AttributeVerifier>::from(service_qos, type_hash.value());
         if (!verifier.has_value()) {
             RMW_IOX2_CHAIN_ERROR_MSG("failed to build service attribute verifier");
-            return err(TopicError::SERVICE_CREATION_FAILURE);
+            return err(TopicError::ATTRIBUTE_DEFINITION_FAILURE);
         }
 
         auto service_builder = [&]() {

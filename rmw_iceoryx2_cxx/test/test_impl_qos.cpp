@@ -38,6 +38,8 @@ using ::rmw::iox2::TryConvert;
 namespace attributes = ::rmw::iox2::attributes;
 namespace port_name = ::rmw::iox2::port_name;
 
+constexpr rosidl_type_hash_t TYPE_HASH{1, {}};
+
 class QosTest : public ::testing::Test
 {
 };
@@ -328,7 +330,7 @@ void expect_roundtrip(const rmw_qos_profile_t& profile, ProfileKind kind = Profi
     auto original = TryConvert<Qos>::from(profile, kind);
     ASSERT_TRUE(original.has_value());
 
-    auto specifier = TryConvert<::iox2::AttributeSpecifier>::from(original.value());
+    auto specifier = TryConvert<::iox2::AttributeSpecifier>::from(original.value(), TYPE_HASH);
     ASSERT_TRUE(specifier.has_value());
 
     auto roundtripped = TryConvert<Qos>::from(specifier.value().attributes(), kind);
@@ -454,8 +456,7 @@ TEST_F(QosTest, mismatch_reports_type_hash_difference) {
     existing.value[0] = 1;
     auto requested = existing;
     requested.value[0] = 2;
-    auto spec = TryConvert<::iox2::AttributeSpecifier>::from(resolved.value(),
-                                                             ::iox2::bb::Optional<rosidl_type_hash_t>{existing});
+    auto spec = TryConvert<::iox2::AttributeSpecifier>::from(resolved.value(), existing);
     ASSERT_TRUE(spec.has_value());
 
     rcutils_reset_error();
@@ -469,7 +470,7 @@ TEST_F(QosTest, mismatch_reports_none_when_attributes_match) {
     auto resolved = TryConvert<Qos>::from(rmw_qos_profile_default, ProfileKind::PUBLISH_SUBSCRIBE);
     ASSERT_TRUE(resolved.has_value());
 
-    auto spec = TryConvert<::iox2::AttributeSpecifier>::from(resolved.value());
+    auto spec = TryConvert<::iox2::AttributeSpecifier>::from(resolved.value(), TYPE_HASH);
     ASSERT_TRUE(spec.has_value());
 
     auto diffs = collect_mismatches(resolved.value(), spec.value().attributes());
@@ -487,7 +488,7 @@ TEST_F(QosTest, mismatch_reports_reliability_difference) {
     auto resolved_b = TryConvert<Qos>::from(profile_b, ProfileKind::PUBLISH_SUBSCRIBE);
     ASSERT_TRUE(resolved_b.has_value());
 
-    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value());
+    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value(), TYPE_HASH);
     ASSERT_TRUE(spec_b.has_value());
 
     auto diffs = collect_mismatches(resolved_a.value(), spec_b.value().attributes());
@@ -508,7 +509,7 @@ TEST_F(QosTest, mismatch_reports_history_depth_difference) {
     auto resolved_b = TryConvert<Qos>::from(profile_b, ProfileKind::PUBLISH_SUBSCRIBE);
     ASSERT_TRUE(resolved_b.has_value());
 
-    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value());
+    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value(), TYPE_HASH);
     ASSERT_TRUE(spec_b.has_value());
 
     auto diffs = collect_mismatches(resolved_a.value(), spec_b.value().attributes());
@@ -529,7 +530,7 @@ TEST_F(QosTest, mismatch_reports_durability_difference) {
     auto resolved_b = TryConvert<Qos>::from(profile_b, ProfileKind::PUBLISH_SUBSCRIBE);
     ASSERT_TRUE(resolved_b.has_value());
 
-    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value());
+    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value(), TYPE_HASH);
     ASSERT_TRUE(spec_b.has_value());
 
     auto diffs = collect_mismatches(resolved_a.value(), spec_b.value().attributes());
@@ -556,7 +557,7 @@ TEST_F(QosTest, mismatch_reports_multiple_diffs_in_schema_order) {
     auto resolved_b = TryConvert<Qos>::from(profile_b, ProfileKind::PUBLISH_SUBSCRIBE);
     ASSERT_TRUE(resolved_b.has_value());
 
-    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value());
+    auto spec_b = TryConvert<::iox2::AttributeSpecifier>::from(resolved_b.value(), TYPE_HASH);
     ASSERT_TRUE(spec_b.has_value());
 
     auto diffs = collect_mismatches(resolved_a.value(), spec_b.value().attributes());
