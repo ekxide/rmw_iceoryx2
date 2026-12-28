@@ -41,7 +41,7 @@ TEST_F(RmwClientTest, create_and_destroy) {
     ASSERT_STREQ(client->service_name, create_test_topic().c_str());
 }
 
-TEST_F(RmwClientTest, reports_the_requested_qos) {
+TEST_F(RmwClientTest, reports_the_resolved_qos) {
     auto profile = rmw_qos_profile_services_default;
     profile.depth = 7;
     profile.reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;
