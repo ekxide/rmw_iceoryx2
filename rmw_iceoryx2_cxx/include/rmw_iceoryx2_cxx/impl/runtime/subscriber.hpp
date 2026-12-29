@@ -44,6 +44,7 @@ struct SampleInfo
 {
     ::rmw_iceoryx2_interoperability::MessageInfoHeader header;
     ::iox2::RawIdType publisher_id;
+    uint64_t reception_sequence_number;
 };
 
 struct SubscriberLoan
@@ -72,6 +73,7 @@ private:
     using IceoryxService = Iceoryx2::InterProcess::PublishSubscribe<Payload, UserHeader>;
     using IceoryxSubscriber = Iceoryx2::InterProcess::Subscriber<Payload, UserHeader>;
     using IceoryxSample = Iceoryx2::InterProcess::Sample<Payload, UserHeader>;
+    using IceoryxReceiveResult = ::iox2::bb::Expected<::iox2::bb::Optional<IceoryxSample>, ::iox2::ReceiveError>;
     using IceoryxListener = Iceoryx2::InterProcess::Listener;
     using IceoryxSampleRegistry = SampleRegistry<IceoryxSample>;
 
@@ -154,7 +156,8 @@ public:
     auto return_loan(void* loan) -> ::iox2::bb::Expected<void, ErrorType>;
 
 private:
-    auto receive_next() -> ::iox2::bb::Expected<::iox2::bb::Optional<IceoryxSample>, ::iox2::ReceiveError>;
+    auto receive_next() -> IceoryxReceiveResult;
+    auto is_local_publication(const IceoryxSample& sample) const -> bool;
 
     std::shared_ptr<CallbackThread> m_callback_thread;
     const std::string m_topic;
@@ -168,8 +171,9 @@ private:
     ::iox2::bb::Optional<IceoryxListener> m_iox2_listener;
     std::mutex m_callback_mutex;
     ::iox2::bb::Optional<CallbackThread::Registration> m_callback;
-    std::mutex m_mutex;
+    std::mutex m_port_mutex;
     IceoryxSampleRegistry m_registry;
+    uint64_t m_reception_sequence_number{0};
     ::iox2::bb::Optional<::rmw_iceoryx2_interoperability::ContextId> m_context_id;
     Events m_events;
 };
