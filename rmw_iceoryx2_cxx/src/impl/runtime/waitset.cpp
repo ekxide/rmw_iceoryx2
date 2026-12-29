@@ -179,6 +179,9 @@ auto WaitSet::attach_mapped_listeners(WaitContext& ctx) -> ::iox2::bb::Expected<
             file_descriptor.emplace((*staged.entity.get<Client*>())->listener().file_descriptor());
             break;
         case WaitableEntity::EVENT:
+            if (!Events::listens_to_graph(staged.event_type)) {
+                continue;
+            }
             file_descriptor.emplace((*staged.entity.get<Events*>())->guard_condition().file_descriptor());
             break;
         default:

@@ -15,6 +15,7 @@
 #include "iox2/unique_port_id.hpp"
 #include "rmw/event.h"
 #include "rmw/event_callback_type.h"
+#include "rmw/events_statuses/incompatible_qos.h"
 #include "rmw/events_statuses/matched.h"
 #include "rmw/visibility_control.h"
 #include "rmw_iceoryx2_cxx/impl/common/error.hpp"
@@ -45,6 +46,11 @@ public:
     /// @return The gid, zero if the port has no id
     static auto gid_of(const ::iox2::bb::Optional<::iox2::RawIdType>& raw_id) -> Gid;
 
+    /// @brief Check if an event type listens to the graph
+    /// @param[in] event_type The event type
+    /// @return True if the status of the event type changes with the graph
+    static auto listens_to_graph(rmw_event_type_t event_type) -> bool;
+
     /// @brief Creates the events of a publisher or a subscription, which listen to the graph after listen()
     /// @param[in] iox2 The iceoryx2 node of the publisher or subscription
     /// @param[in] graph_change_handler The handler that calls the callbacks of the events
@@ -55,9 +61,10 @@ public:
     auto operator=(const Events&) -> Events& = delete;
     auto operator=(Events&&) -> Events& = delete;
 
-    /// @brief Creates the graph listener of the events, if it does not exist yet
+    /// @brief Creates the graph listener of the events if the event type listens to the graph and it does not exist yet
+    /// @param[in] event_type The event type
     /// @return Expected containing void if successful, error otherwise
-    auto listen() -> ::iox2::bb::Expected<void, ErrorType>;
+    auto listen(rmw_event_type_t event_type) -> ::iox2::bb::Expected<void, ErrorType>;
 
     /// @brief Takes the status of an event type
     /// @param[in] event_type The event type

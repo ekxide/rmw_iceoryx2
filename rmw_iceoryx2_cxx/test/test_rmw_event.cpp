@@ -21,6 +21,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -98,22 +99,38 @@ protected:
     }
 };
 
-TEST_F(RmwEventTest, only_matched_events_are_supported) {
-    EXPECT_TRUE(rmw_event_type_is_supported(RMW_EVENT_PUBLICATION_MATCHED));
-    EXPECT_TRUE(rmw_event_type_is_supported(RMW_EVENT_SUBSCRIPTION_MATCHED));
-    for (const auto type : {RMW_EVENT_LIVELINESS_CHANGED,
-                            RMW_EVENT_REQUESTED_DEADLINE_MISSED,
-                            RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE,
-                            RMW_EVENT_MESSAGE_LOST,
-                            RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE,
-                            RMW_EVENT_LIVELINESS_LOST,
-                            RMW_EVENT_OFFERED_DEADLINE_MISSED,
-                            RMW_EVENT_OFFERED_QOS_INCOMPATIBLE,
-                            RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE,
-                            RMW_EVENT_INVALID}) {
-        EXPECT_FALSE(rmw_event_type_is_supported(type)) << "event type " << type;
-    }
+struct EventTypeSupport
+{
+    const char* name;
+    rmw_event_type_t type;
+    bool supported;
+};
+
+class RmwEventTypeSupportTest : public ::testing::TestWithParam<EventTypeSupport>
+{
+};
+
+TEST_P(RmwEventTypeSupportTest, reports_whether_the_event_type_is_supported) {
+    EXPECT_EQ(rmw_event_type_is_supported(GetParam().type), GetParam().supported);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    EveryEventType,
+    RmwEventTypeSupportTest,
+    ::testing::Values(EventTypeSupport{"publication_matched", RMW_EVENT_PUBLICATION_MATCHED, true},
+                      EventTypeSupport{"subscription_matched", RMW_EVENT_SUBSCRIPTION_MATCHED, true},
+                      EventTypeSupport{"requested_qos_incompatible", RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE, true},
+                      EventTypeSupport{"offered_qos_incompatible", RMW_EVENT_OFFERED_QOS_INCOMPATIBLE, true},
+                      EventTypeSupport{"message_lost", RMW_EVENT_MESSAGE_LOST, false},
+                      EventTypeSupport{"liveliness_changed", RMW_EVENT_LIVELINESS_CHANGED, false},
+                      EventTypeSupport{"liveliness_lost", RMW_EVENT_LIVELINESS_LOST, false},
+                      EventTypeSupport{"requested_deadline_missed", RMW_EVENT_REQUESTED_DEADLINE_MISSED, false},
+                      EventTypeSupport{"offered_deadline_missed", RMW_EVENT_OFFERED_DEADLINE_MISSED, false},
+                      EventTypeSupport{
+                          "subscription_incompatible_type", RMW_EVENT_SUBSCRIPTION_INCOMPATIBLE_TYPE, false},
+                      EventTypeSupport{"publisher_incompatible_type", RMW_EVENT_PUBLISHER_INCOMPATIBLE_TYPE, false},
+                      EventTypeSupport{"invalid", RMW_EVENT_INVALID, false}),
+    [](const auto& info) { return std::string{info.param.name}; });
 
 TEST_F(RmwEventTest, unsupported_event_types_are_refused) {
     auto* publisher = create_publisher();
@@ -349,5 +366,73 @@ TEST_F(RmwEventTest, a_matched_callback_adds_no_ports_to_the_graph_service) {
     ASSERT_RMW_OK(rmw_event_fini(&event));
     ASSERT_RMW_OK(rmw_destroy_publisher(test_node(), publisher));
 }
+
+enum class Endpoint : uint8_t { PUBLISHER, SUBSCRIPTION };
+
+template <typename Status>
+void expect_a_zero_status(rmw_event_t& event) {
+    constexpr int32_t UNTOUCHED = 1;
+    const Status zero{};
+    Status status{};
+    status.total_count = UNTOUCHED;
+    status.total_count_change = UNTOUCHED;
+    bool taken{false};
+    ASSERT_RMW_OK(rmw_take_event(&event, &status, &taken));
+    EXPECT_TRUE(taken);
+    EXPECT_EQ(status.total_count, zero.total_count);
+    EXPECT_EQ(status.total_count_change, zero.total_count_change);
+}
+
+struct NewEventType
+{
+    const char* name;
+    rmw_event_type_t type;
+    Endpoint endpoint;
+    void (*expect_a_zero_status)(rmw_event_t&);
+};
+
+class RmwNewEventTypeTest : public RmwEventTest, public ::testing::WithParamInterface<NewEventType>
+{
+};
+
+TEST_P(RmwNewEventTypeTest, inits_and_takes_a_zero_status_without_listening_to_the_graph) {
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    auto* subscription = create_default_subscriber<Defaults>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+    ASSERT_NE(subscription, nullptr);
+    auto native_node = iox2::NodeBuilder().create<iox2::ServiceType::Ipc>().value();
+    auto graph_service =
+        native_node.service_builder(iox2::ServiceName::create(rmw::iox2::names::graph().c_str()).value())
+            .event()
+            .open();
+    ASSERT_TRUE(graph_service.has_value());
+    const auto listeners = graph_service->dynamic_config().number_of_listeners();
+    auto event = rmw_get_zero_initialized_event();
+    switch (GetParam().endpoint) {
+    case Endpoint::PUBLISHER:
+        ASSERT_RMW_OK(rmw_publisher_event_init(&event, publisher, GetParam().type));
+        break;
+    case Endpoint::SUBSCRIPTION:
+        ASSERT_RMW_OK(rmw_subscription_event_init(&event, subscription, GetParam().type));
+        break;
+    }
+    EXPECT_EQ(graph_service->dynamic_config().number_of_listeners(), listeners);
+
+    GetParam().expect_a_zero_status(event);
+    ASSERT_RMW_OK(rmw_event_fini(&event));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    EveryNewEventType,
+    RmwNewEventTypeTest,
+    ::testing::Values(NewEventType{"requested_qos_incompatible",
+                                   RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE,
+                                   Endpoint::SUBSCRIPTION,
+                                   expect_a_zero_status<rmw_requested_qos_incompatible_event_status_t>},
+                      NewEventType{"offered_qos_incompatible",
+                                   RMW_EVENT_OFFERED_QOS_INCOMPATIBLE,
+                                   Endpoint::PUBLISHER,
+                                   expect_a_zero_status<rmw_offered_qos_incompatible_event_status_t>}),
+    [](const auto& info) { return std::string{info.param.name}; });
 
 } // namespace

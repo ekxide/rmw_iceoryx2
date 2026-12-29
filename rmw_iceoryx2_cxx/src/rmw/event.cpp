@@ -49,7 +49,7 @@ rmw_publisher_event_init(rmw_event_t* rmw_event, const rmw_publisher_t* rmw_publ
         RMW_IOX2_CHAIN_ERROR_MSG("failed to retrieve Publisher");
         return RMW_RET_ERROR;
     }
-    auto events = publisher_impl.value()->events();
+    auto events = publisher_impl.value()->events(event_type);
     if (!events.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to create the events of the Publisher");
         return RMW_RET_ERROR;
@@ -78,7 +78,7 @@ rmw_ret_t rmw_subscription_event_init(rmw_event_t* rmw_event,
         RMW_IOX2_CHAIN_ERROR_MSG("failed to retrieve Subscriber");
         return RMW_RET_ERROR;
     }
-    auto events = subscriber_impl.value()->events();
+    auto events = subscriber_impl.value()->events(event_type);
     if (!events.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to create the events of the Subscriber");
         return RMW_RET_ERROR;
@@ -139,6 +139,8 @@ rmw_ret_t rmw_event_set_callback(rmw_event_t* rmw_event, rmw_event_callback_t ca
 
 bool rmw_event_type_is_supported(rmw_event_type_t rmw_event_type) {
     // Implementation -------------------------------------------------------------------------------
-    return rmw_event_type == RMW_EVENT_PUBLICATION_MATCHED || rmw_event_type == RMW_EVENT_SUBSCRIPTION_MATCHED;
+    return rmw_event_type == RMW_EVENT_PUBLICATION_MATCHED || rmw_event_type == RMW_EVENT_SUBSCRIPTION_MATCHED
+           || rmw_event_type == RMW_EVENT_REQUESTED_QOS_INCOMPATIBLE
+           || rmw_event_type == RMW_EVENT_OFFERED_QOS_INCOMPATIBLE;
 }
 }
