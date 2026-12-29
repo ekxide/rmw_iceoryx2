@@ -44,12 +44,12 @@ struct Error<Server>
 
 using ClientId = std::array<uint8_t, ::iox2::UNIQUE_PORT_ID_LENGTH>;
 
-/// @brief A request taken by a server, valid until it is responded to or its client disconnects
+/// @brief A request taken by a server, its payload is valid as long as it exists
 struct ServerRequest
 {
-    uint8_t* bytes;
-    size_t number_of_bytes;
-    ::rmw_iceoryx2_interoperability::MessageInfoHeader message_info;
+    Iceoryx2::InterProcess::ActiveRequest<::iox2::bb::Slice<::iox2::CustomPayloadMarker>,
+                                          ::rmw_iceoryx2_interoperability::MessageInfoHeader>
+        active_request;
     ClientId client_id;
 };
 
@@ -149,10 +149,9 @@ public:
     /// @return Expected containing the request if one was available
     auto take_request() -> ::iox2::bb::Expected<::iox2::bb::Optional<ServerRequest>, ErrorType>;
 
-    /// @brief Drop a taken request without responding to it
-    /// @param[in] client_id The id of the client that sent the request
-    /// @param[in] sequence_number The sequence number of the request
-    auto discard_request(const ClientId& client_id, uint64_t sequence_number) -> void;
+    /// @brief Store a taken request to respond to it
+    /// @param[in] request The taken request
+    auto store_request(ServerRequest request) -> void;
 
     /// @brief Loan memory for the response to a taken request
     /// @param[in] client_id The id of the client that sent the request
