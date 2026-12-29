@@ -179,7 +179,7 @@ private:
     ::iox2::bb::Optional<IceoryxNotifier> m_iox2_notifier;
     ::iox2::bb::Optional<IceoryxService> m_iox2_service;
     ::iox2::bb::Optional<IceoryxPublisher> m_iox2_publisher;
-    std::mutex m_mutex;
+    std::mutex m_port_mutex;
     IceoryxSampleRegistry m_registry;
     uint64_t m_publication_sequence_number{0};
     ::rmw_iceoryx2_interoperability::ContextId m_context_id{};
