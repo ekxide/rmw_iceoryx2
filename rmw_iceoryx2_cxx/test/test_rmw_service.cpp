@@ -76,7 +76,7 @@ TEST_F(RmwServiceTest, rejects_a_type_support_without_a_type_hash) {
     rcutils_reset_error();
 }
 
-TEST_F(RmwServiceTest, reports_the_requested_qos) {
+TEST_F(RmwServiceTest, reports_the_resolved_qos) {
     auto profile = rmw_qos_profile_services_default;
     profile.depth = 7;
     profile.reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;

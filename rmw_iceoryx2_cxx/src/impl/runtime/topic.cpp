@@ -63,7 +63,7 @@ auto open_or_create_topic(Node& node,
     const auto type_hash = ::rmw::iox2::message_type_hash(type_support);
     if (!type_hash.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("the type support provides no type hash");
-        return err(TopicError::ATTRIBUTE_DEFINITION_FAILURE);
+        return err(TopicError::MISSING_TYPE_HASH);
     }
 
     const auto& options = node.context().options();

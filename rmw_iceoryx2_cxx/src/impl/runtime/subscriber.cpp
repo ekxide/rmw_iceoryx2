@@ -63,6 +63,9 @@ Subscriber::Subscriber(CreationLock,
         case TopicError::SERVICE_CREATION_FAILURE:
             error.emplace(ErrorType::SERVICE_CREATION_FAILURE);
             break;
+        case TopicError::MISSING_TYPE_HASH:
+            error.emplace(ErrorType::MISSING_TYPE_HASH);
+            break;
         case TopicError::ATTRIBUTE_DEFINITION_FAILURE:
             error.emplace(ErrorType::ATTRIBUTE_DEFINITION_FAILURE);
             break;
