@@ -43,7 +43,7 @@ auto Events::listen(rmw_event_type_t event_type) -> ::iox2::bb::Expected<void, E
     if (!listens_to_graph(event_type)) {
         return {};
     }
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_matched_mutex};
     if (m_graph_guard_condition.has_value()) {
         return {};
     }
@@ -62,7 +62,7 @@ void Events::update_matched() {
 }
 
 auto Events::take(rmw_event_type_t event_type, void* event_info) -> bool {
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_matched_mutex};
     switch (event_type) {
     case RMW_EVENT_PUBLICATION_MATCHED:
     case RMW_EVENT_SUBSCRIPTION_MATCHED: {
@@ -88,7 +88,7 @@ auto Events::take(rmw_event_type_t event_type, void* event_info) -> bool {
 }
 
 auto Events::is_ready(rmw_event_type_t event_type) -> bool {
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_matched_mutex};
     switch (event_type) {
     case RMW_EVENT_PUBLICATION_MATCHED:
     case RMW_EVENT_SUBSCRIPTION_MATCHED:
@@ -114,14 +114,14 @@ auto Events::set_callback(rmw_event_type_t event_type, rmw_event_callback_t call
             return {};
         }
         {
-            std::lock_guard<std::mutex> lock{m_mutex};
+            std::lock_guard<std::mutex> lock{m_matched_mutex};
             if (!m_notifies) {
                 m_notifies = true;
                 m_notified = m_taken;
             }
         }
         auto count_changes = [this]() -> uint64_t {
-            std::lock_guard<std::mutex> lock{m_mutex};
+            std::lock_guard<std::mutex> lock{m_matched_mutex};
             auto matched = m_list_matched();
             std::set<Gid> changes;
             std::set_symmetric_difference(m_notified.begin(),

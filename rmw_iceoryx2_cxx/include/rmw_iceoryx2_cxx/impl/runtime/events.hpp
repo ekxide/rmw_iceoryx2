@@ -98,7 +98,7 @@ private:
     std::reference_wrapper<Iceoryx2> m_iox2;
     std::shared_ptr<GraphChangeHandler> m_graph_change_handler;
     ListMatched m_list_matched;
-    std::mutex m_mutex;
+    std::mutex m_matched_mutex;
     ::iox2::bb::Optional<GraphGuardCondition> m_graph_guard_condition;
     std::set<Gid> m_matched;
     std::set<Gid> m_taken;
