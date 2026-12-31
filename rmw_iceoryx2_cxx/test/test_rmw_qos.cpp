@@ -119,6 +119,20 @@ TEST_F(RmwQosCheckCompatibleTest, accepts_different_reliability_durability_and_d
     EXPECT_STREQ(reason, "");
 }
 
+TEST_F(RmwQosCheckCompatibleTest, accepts_an_equal_deadline_that_is_not_normalized_in_strict_mode) {
+    setenv("RMW_IOX2_QOS_MATCHING", "strict", 1);
+    auto pub_profile = rmw_qos_profile_default;
+    pub_profile.deadline = {1U, 0U};
+    auto sub_profile = rmw_qos_profile_default;
+    sub_profile.deadline = {0U, 1000000000U};
+
+    rmw_qos_compatibility_type_t compatibility = RMW_QOS_COMPATIBILITY_ERROR;
+    char reason[256] = {0};
+
+    EXPECT_RMW_OK(rmw_qos_profile_check_compatible(pub_profile, sub_profile, &compatibility, reason, sizeof(reason)));
+    EXPECT_EQ(compatibility, RMW_QOS_COMPATIBILITY_OK);
+}
+
 TEST_F(RmwQosCheckCompatibleTest, fails_on_an_invalid_matching_mode) {
     setenv("RMW_IOX2_QOS_MATCHING", "invalid", 1);
     rmw_qos_compatibility_type_t compatibility = RMW_QOS_COMPATIBILITY_OK;
