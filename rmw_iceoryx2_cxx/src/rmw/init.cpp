@@ -16,6 +16,7 @@
 #include "rmw_iceoryx2_cxx/impl/common/create.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/ensure.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
+#include "rmw_iceoryx2_cxx/impl/common/log.hpp"
 #include "rmw_iceoryx2_cxx/impl/qos/matching.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/context.hpp"
 #include "rmw_iceoryx2_cxx/rmw/identifier.hpp"
@@ -231,8 +232,14 @@ rmw_ret_t rmw_init(const rmw_init_options_t* rmw_init_options, rmw_context_t* co
     using rmw::iox2::destruct;
 
     if (rmw_init_options->security_options.enforce_security == RMW_SECURITY_ENFORCEMENT_ENFORCE) {
-        RMW_IOX2_CHAIN_ERROR_MSG("cannot enforce security: rmw_iceoryx2_cxx does not support it");
+        RMW_IOX2_CHAIN_ERROR_MSG_WITH_FORMAT_STRING(
+            "cannot enforce security for the enclave '%s': rmw_iceoryx2_cxx does not support it",
+            rmw_init_options->enclave);
         return RMW_RET_ERROR;
+    }
+    if (rmw_init_options->security_options.security_root_path != nullptr) {
+        RMW_IOX2_LOG_WARN("cannot apply security for the enclave '%s': rmw_iceoryx2_cxx does not support it",
+                          rmw_init_options->enclave);
     }
 
     auto options = rmw_get_zero_initialized_init_options();
