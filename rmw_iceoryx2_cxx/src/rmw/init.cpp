@@ -217,12 +217,12 @@ rmw_ret_t rmw_init_options_fini(rmw_init_options_t* rmw_init_options) {
 rmw_ret_t rmw_init(const rmw_init_options_t* rmw_init_options, rmw_context_t* context) {
     // Invariants ----------------------------------------------------------------------------------
     RMW_IOX2_ENSURE_NOT_NULL(rmw_init_options, RMW_RET_INVALID_ARGUMENT);
-    RMW_IOX2_ENSURE_NOT_NULL(rmw_init_options->enclave, RMW_RET_INVALID_ARGUMENT);
-    RMW_IOX2_ENSURE_NOT_ZERO_INITIALIZED(rmw_init_options, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_NOT_NULL(context, RMW_RET_INVALID_ARGUMENT);
+    RMW_IOX2_ENSURE_NOT_ZERO_INITIALIZED(rmw_init_options, RMW_RET_INVALID_ARGUMENT);
+    RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_init_options->implementation_identifier, RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
+    RMW_IOX2_ENSURE_NOT_NULL(rmw_init_options->enclave, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_ZERO_INITIALIZED(context, RMW_RET_INVALID_ARGUMENT);
     RMW_IOX2_ENSURE_NOT_INITIALIZED(context, RMW_RET_INVALID_ARGUMENT);
-    RMW_IOX2_ENSURE_IMPLEMENTATION(rmw_init_options->implementation_identifier, RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
 
     // Implementation -------------------------------------------------------------------------------
     using rmw::iox2::allocate;
@@ -232,7 +232,7 @@ rmw_ret_t rmw_init(const rmw_init_options_t* rmw_init_options, rmw_context_t* co
     using rmw::iox2::destruct;
 
     if (rmw_init_options->security_options.enforce_security == RMW_SECURITY_ENFORCEMENT_ENFORCE) {
-        RMW_IOX2_CHAIN_ERROR_MSG("security is enforced but rmw_iceoryx2_cxx does not support security");
+        RMW_IOX2_CHAIN_ERROR_MSG("cannot enforce security: rmw_iceoryx2_cxx does not support it");
         return RMW_RET_ERROR;
     }
 

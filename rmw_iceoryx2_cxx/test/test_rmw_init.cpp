@@ -84,6 +84,31 @@ TEST_F(RmwInitTest, fails_when_security_is_enforced) {
     EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
 }
 
+TEST_F(RmwInitTest, rejects_init_options_without_enclave) {
+    rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
+    rmw_context_t context = rmw_get_zero_initialized_context();
+    ASSERT_RMW_OK(rmw_init_options_init(&init_options, test_allocator()));
+    ASSERT_EQ(init_options.enclave, nullptr);
+
+    EXPECT_RMW_ERR(RMW_RET_INVALID_ARGUMENT, rmw_init(&init_options, &context));
+    EXPECT_EQ(context.implementation_identifier, nullptr);
+    EXPECT_EQ(context.impl, nullptr);
+
+    EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
+}
+
+TEST_F(RmwInitTest, reports_zero_initialized_init_options_as_such) {
+    rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
+    rmw_context_t context = rmw_get_zero_initialized_context();
+
+    EXPECT_EQ(rmw_init(&init_options, &context), RMW_RET_INVALID_ARGUMENT);
+    EXPECT_PRED_FORMAT2(
+        ::testing::IsSubstring, "rmw_init_options must not be zero initialized", rcutils_get_error_string().str);
+    rcutils_reset_error();
+    EXPECT_EQ(context.implementation_identifier, nullptr);
+    EXPECT_EQ(context.impl, nullptr);
+}
+
 class RmwInitOptionsTest : public TestBase
 {
 protected:
