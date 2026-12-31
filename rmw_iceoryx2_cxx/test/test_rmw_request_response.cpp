@@ -556,6 +556,37 @@ TEST_F(RmwRequestResponseTest, responding_to_a_gone_client_after_taking_another_
     EXPECT_RMW_OK(rmw_send_response(service, &header.request_id, &response));
 }
 
+TEST_F(RmwRequestResponseTest, a_request_that_is_read_outlives_its_client) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::SelfContained;
+
+    auto* service = create_service<SelfContained>(create_test_topic());
+    auto* gone_client = create_client<SelfContained>(create_test_topic());
+    auto* client = create_client<SelfContained>(create_test_topic());
+    RMW_ASSERT_NE(service, nullptr);
+    RMW_ASSERT_NE(gone_client, nullptr);
+    RMW_ASSERT_NE(client, nullptr);
+
+    SelfContained::Request gone_request;
+    gone_request.last = 1;
+    int64_t sequence_id = 0;
+    ASSERT_RMW_OK(rmw_send_request(gone_client, &gone_request, &sequence_id));
+    auto taken_request = static_cast<::rmw::iox2::Server*>(service->data)->take_request();
+    ASSERT_TRUE(taken_request.has_value());
+    ASSERT_TRUE(taken_request->has_value());
+    destroy_client(gone_client);
+
+    SelfContained::Request request;
+    request.last = 2;
+    ASSERT_RMW_OK(rmw_send_request(client, &request, &sequence_id));
+    rmw_service_info_t header{};
+    bool taken = false;
+    ASSERT_RMW_OK(rmw_take_request(service, &header, &request, &taken));
+    ASSERT_TRUE(taken);
+
+    EXPECT_EQ(std::memcmp(taken_request->value().active_request.payload().data(), &gone_request, sizeof(gone_request)),
+              0);
+}
+
 TEST_F(RmwRequestResponseTest, responding_to_an_unknown_request_succeeds) {
     auto* service = create_service<BasicTypes>(create_test_topic());
     RMW_ASSERT_NE(service, nullptr);

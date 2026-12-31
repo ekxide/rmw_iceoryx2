@@ -168,15 +168,18 @@ rmw_take_request(const rmw_service_t* rmw_service, rmw_service_info_t* request_h
     }
 
     auto& loan = request.value().value();
+    // reinterpret_cast to obtain a byte pointer from the CustomPayloadMarker element type;
+    // const_cast required because of the RMW API.
+    auto* bytes = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(loan.active_request.payload().data()));
+    auto number_of_bytes = loan.active_request.payload().number_of_bytes();
     if (server_impl.value()->is_request_self_contained()) {
-        std::memcpy(ros_request, loan.bytes, loan.number_of_bytes);
+        std::memcpy(ros_request, bytes, number_of_bytes);
     } else {
-        auto serialized_message = rmw_serialized_message_t{
-            loan.bytes, loan.number_of_bytes, loan.number_of_bytes, rcutils_get_default_allocator()};
+        auto serialized_message =
+            rmw_serialized_message_t{bytes, number_of_bytes, number_of_bytes, rcutils_get_default_allocator()};
         if (auto result = rmw_deserialize(
                 &serialized_message, server_impl.value()->typesupport()->request_typesupport, ros_request);
             result != RMW_RET_OK) {
-            server_impl.value()->discard_request(loan.client_id, loan.message_info.publication_sequence_number);
             *taken = false;
             RMW_IOX2_CHAIN_ERROR_MSG("failed to deserialize received request");
             return RMW_RET_ERROR;
@@ -187,10 +190,12 @@ rmw_take_request(const rmw_service_t* rmw_service, rmw_service_info_t* request_h
     if (rcutils_system_time_now(&received) != RCUTILS_RET_OK) {
         received = 0;
     }
-    request_header->source_timestamp = loan.message_info.source_timestamp;
+    const auto& message_info = loan.active_request.user_header();
+    request_header->source_timestamp = message_info.source_timestamp;
     request_header->received_timestamp = received;
-    request_header->request_id.sequence_number = static_cast<int64_t>(loan.message_info.publication_sequence_number);
+    request_header->request_id.sequence_number = static_cast<int64_t>(message_info.publication_sequence_number);
     std::copy(loan.client_id.begin(), loan.client_id.end(), request_header->request_id.writer_guid);
+    server_impl.value()->store_request(std::move(loan));
 
     return RMW_RET_OK;
 }
