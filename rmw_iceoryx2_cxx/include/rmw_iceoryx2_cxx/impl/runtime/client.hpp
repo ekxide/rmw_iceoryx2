@@ -184,7 +184,7 @@ private:
     ::iox2::bb::Optional<IceoryxListener> m_iox2_listener;
     std::mutex m_callback_mutex;
     ::iox2::bb::Optional<CallbackThread::Registration> m_callback;
-    std::mutex m_mutex;
+    std::mutex m_port_mutex;
     SampleRegistry<IceoryxRequest> m_requests;
     std::map<uint64_t, IceoryxPendingResponse> m_pending_responses;
     SampleRegistry<IceoryxResponse> m_responses;

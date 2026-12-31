@@ -182,7 +182,7 @@ private:
     const uint64_t m_unserialized_response_size;
     const bool m_is_response_self_contained;
 
-    std::mutex m_mutex;
+    std::mutex m_port_mutex;
     ::iox2::bb::Optional<IceoryxServer> m_iox2_server;
     ::iox2::bb::Optional<IceoryxNotifier> m_iox2_notifier;
     ::iox2::bb::Optional<IceoryxListener> m_iox2_listener;

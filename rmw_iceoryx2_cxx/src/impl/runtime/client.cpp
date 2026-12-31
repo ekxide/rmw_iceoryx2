@@ -198,7 +198,7 @@ auto Client::is_response_self_contained() const -> bool {
 auto Client::loan_request(uint64_t number_of_bytes) -> ::iox2::bb::Expected<void*, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     const uint64_t number_of_elements =
         m_is_request_self_contained ? SELF_CONTAINED_PAYLOAD_ELEMENT_COUNT : number_of_bytes;
@@ -214,7 +214,7 @@ auto Client::loan_request(uint64_t number_of_bytes) -> ::iox2::bb::Expected<void
 auto Client::return_request_loan(void* loaned_memory) -> ::iox2::bb::Expected<void, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     if (auto result = m_requests.release(static_cast<uint8_t*>(loaned_memory)); !result.has_value()) {
         return err(ErrorType::INVALID_PAYLOAD);
@@ -225,7 +225,7 @@ auto Client::return_request_loan(void* loaned_memory) -> ::iox2::bb::Expected<vo
 auto Client::send_request(void* loaned_memory) -> ::iox2::bb::Expected<uint64_t, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     // Requests of servers that are gone can no longer be responded to, unless they already were.
     for (auto it = m_pending_responses.begin(); it != m_pending_responses.end();) {
@@ -265,7 +265,7 @@ auto Client::send_request(void* loaned_memory) -> ::iox2::bb::Expected<uint64_t,
 }
 
 auto Client::has_responses() -> bool {
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     return std::any_of(m_pending_responses.begin(), m_pending_responses.end(), [](auto& pending_response) {
         return pending_response.second.has_response();
@@ -276,7 +276,7 @@ auto Client::take_response() -> ::iox2::bb::Expected<::iox2::bb::Optional<Client
     using ::iox2::bb::err;
     using ::iox2::bb::Optional;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     for (auto it = m_pending_responses.begin(); it != m_pending_responses.end();) {
         auto result = it->second.receive();
@@ -307,7 +307,7 @@ auto Client::take_response() -> ::iox2::bb::Expected<::iox2::bb::Optional<Client
 auto Client::return_response_loan(void* loaned_memory) -> ::iox2::bb::Expected<void, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     if (auto result = m_responses.release(static_cast<uint8_t*>(loaned_memory)); !result.has_value()) {
         return err(ErrorType::INVALID_PAYLOAD);

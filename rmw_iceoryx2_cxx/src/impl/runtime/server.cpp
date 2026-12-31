@@ -185,7 +185,7 @@ auto Server::unserialized_response_size() const -> uint64_t {
 }
 
 auto Server::has_requests() -> bool {
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     auto result = m_iox2_server->has_requests();
     return result.has_value() && result.value();
@@ -195,7 +195,7 @@ auto Server::take_request() -> ::iox2::bb::Expected<::iox2::bb::Optional<ServerR
     using ::iox2::bb::err;
     using ::iox2::bb::Optional;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     for (auto it = m_active_requests.begin(); it != m_active_requests.end();) {
         if (it->second.is_connected()) {
@@ -228,7 +228,7 @@ auto Server::take_request() -> ::iox2::bb::Expected<::iox2::bb::Optional<ServerR
 }
 
 auto Server::store_request(ServerRequest request) -> void {
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     const auto sequence_number = request.active_request.user_header().publication_sequence_number;
     m_active_requests.insert_or_assign(RequestId{request.client_id, sequence_number},
@@ -240,7 +240,7 @@ auto Server::loan_response(const ClientId& client_id, uint64_t sequence_number, 
     using ::iox2::bb::err;
     using ::iox2::bb::Optional;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     const auto request_id = RequestId{client_id, sequence_number};
     auto active_request = m_active_requests.find(request_id);
@@ -268,7 +268,7 @@ auto Server::loan_response(const ClientId& client_id, uint64_t sequence_number, 
 auto Server::return_response_loan(void* loaned_memory) -> ::iox2::bb::Expected<void, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     if (auto result = m_responses.release(static_cast<uint8_t*>(loaned_memory)); !result.has_value()) {
         return err(ErrorType::INVALID_PAYLOAD);
@@ -280,7 +280,7 @@ auto Server::return_response_loan(void* loaned_memory) -> ::iox2::bb::Expected<v
 auto Server::send_response(void* loaned_memory) -> ::iox2::bb::Expected<void, ErrorType> {
     using ::iox2::bb::err;
 
-    std::lock_guard<std::mutex> lock{m_mutex};
+    std::lock_guard<std::mutex> lock{m_port_mutex};
 
     auto response = m_responses.release(static_cast<uint8_t*>(loaned_memory));
     if (!response.has_value()) {
