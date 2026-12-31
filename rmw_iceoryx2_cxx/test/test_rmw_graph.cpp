@@ -38,7 +38,9 @@
 #include "testing/base.hpp"
 #include "testing/failing_allocator.hpp"
 
+#include <cstddef>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <string>
 #include <thread>
@@ -1388,11 +1390,15 @@ TEST_F(RmwGraphServiceTest, init_fails_when_the_graph_service_has_no_room_for_an
     auto native_notifier = native_service->notifier_builder().create();
     ASSERT_TRUE(native_notifier.has_value());
 
+    FailingAllocatorState allocations{std::numeric_limits<size_t>::max(), 0};
     auto options = rmw_get_zero_initialized_init_options();
-    initialize_init_options(options);
+    initialize_init_options(options, failing_allocator(&allocations));
     auto context = rmw_get_zero_initialized_context();
+    const auto initial_allocation_count = allocations.live;
     EXPECT_EQ(rmw_init(&options, &context), RMW_RET_ERROR);
     rcutils_reset_error();
+    const auto final_allocation_count = allocations.live;
+    EXPECT_EQ(final_allocation_count, initial_allocation_count);
     EXPECT_EQ(context.implementation_identifier, nullptr);
     EXPECT_EQ(context.options.enclave, nullptr);
 

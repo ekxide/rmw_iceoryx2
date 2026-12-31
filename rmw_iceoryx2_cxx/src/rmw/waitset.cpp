@@ -13,6 +13,7 @@
 #include "rmw/allocators.h"
 #include "rmw/ret_types.h"
 #include "rmw/rmw.h"
+#include "rmw/time.h"
 #include "rmw_iceoryx2_cxx/impl/common/allocator.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/create.hpp"
 #include "rmw_iceoryx2_cxx/impl/common/ensure.hpp"
@@ -150,7 +151,7 @@ rmw_ret_t rmw_wait(rmw_subscriptions_t* rmw_subscriptions,
 
     ::iox2::bb::Optional<Duration> timeout;
     if (wait_timeout) {
-        timeout.emplace(Duration::from_secs(wait_timeout->sec) + Duration::from_nanos(wait_timeout->nsec));
+        timeout.emplace(Duration::from_nanos(rmw_time_total_nsec(*wait_timeout)));
     }
 
     auto ptr = unsafe_cast<WaitSetImpl*>(rmw_wait_set->data);

@@ -9,6 +9,7 @@
 
 #include "rmw/qos_profiles.h"
 #include "rmw/ret_types.h"
+#include "rmw/time.h"
 #include "rmw/types.h"
 #include "rmw_iceoryx2_cxx/impl/common/ensure.hpp"
 #include "rmw_iceoryx2_cxx/impl/qos/matching.hpp"
@@ -97,10 +98,6 @@ private:
 
 // Compatibility checks ----------------------------------------------
 
-auto durations_equal(rmw_time_t lhs, rmw_time_t rhs) -> bool {
-    return lhs.sec == rhs.sec && lhs.nsec == rhs.nsec;
-}
-
 void check_history(const rmw_qos_profile_t& pub, const rmw_qos_profile_t& sub, DiagnosticList& diagnostics) {
     if (pub.history == RMW_QOS_POLICY_HISTORY_KEEP_ALL || sub.history == RMW_QOS_POLICY_HISTORY_KEEP_ALL) {
         diagnostics.push_warning("history KEEP_ALL is served as KEEP_LAST with the maximum depth");
@@ -142,13 +139,13 @@ void check_durability(const rmw_qos_profile_t& pub, const rmw_qos_profile_t& sub
 }
 
 void check_deadline(const rmw_qos_profile_t& pub, const rmw_qos_profile_t& sub, DiagnosticList& diagnostics) {
-    if (!durations_equal(matching::resolve(pub.deadline), matching::resolve(sub.deadline))) {
+    if (!rmw_time_equal(matching::resolve(pub.deadline), matching::resolve(sub.deadline))) {
         diagnostics.push_mismatch("deadline differs between publisher and subscription");
     }
 }
 
 void check_lifespan(const rmw_qos_profile_t& pub, const rmw_qos_profile_t& sub, DiagnosticList& diagnostics) {
-    if (!durations_equal(matching::resolve(pub.lifespan), matching::resolve(sub.lifespan))) {
+    if (!rmw_time_equal(matching::resolve(pub.lifespan), matching::resolve(sub.lifespan))) {
         diagnostics.push_mismatch("lifespan differs between publisher and subscription");
     }
 }
@@ -166,8 +163,8 @@ void check_liveliness(const rmw_qos_profile_t& pub, const rmw_qos_profile_t& sub
 void check_liveliness_lease_duration(const rmw_qos_profile_t& pub,
                                      const rmw_qos_profile_t& sub,
                                      DiagnosticList& diagnostics) {
-    if (!durations_equal(matching::resolve(pub.liveliness_lease_duration),
-                         matching::resolve(sub.liveliness_lease_duration))) {
+    if (!rmw_time_equal(matching::resolve(pub.liveliness_lease_duration),
+                        matching::resolve(sub.liveliness_lease_duration))) {
         diagnostics.push_mismatch("liveliness_lease_duration differs between publisher and subscription");
     }
 }

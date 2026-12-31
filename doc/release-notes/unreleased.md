@@ -33,6 +33,7 @@
 * Keep the ROS domains apart [#136](https://github.com/ekxide/rmw_iceoryx2/issues/136)
 * Fill the reception sequence number of the message info [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
 * Report the publication and reception sequence number features as supported [#169](https://github.com/ekxide/rmw_iceoryx2/issues/169)
+* Warn that security is not supported if security artifacts are provided [#190](https://github.com/ekxide/rmw_iceoryx2/issues/190)
 
 ### Bugfixes
 
@@ -100,6 +101,7 @@
 * Implement guard conditions with a pipe instead of an iceoryx2 event service [#83](https://github.com/ekxide/rmw_iceoryx2/issues/83)
 * Fail to take a sample without a publisher id like a request without a client id [#100](https://github.com/ekxide/rmw_iceoryx2/issues/100)
 * Run the matched event callbacks through the graph change handler of the context [#126](https://github.com/ekxide/rmw_iceoryx2/issues/126)
+* Use the helpers of rmw for the enclave, the init options of the context, durations and the message info [#190](https://github.com/ekxide/rmw_iceoryx2/issues/190)
 
 ### Workflow
 

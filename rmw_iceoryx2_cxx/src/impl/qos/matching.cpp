@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 #include "rmw_iceoryx2_cxx/impl/qos/matching.hpp"
+#include "rmw/time.h"
 #include "rmw_iceoryx2_cxx/impl/common/error_message.hpp"
 
 #include <cstdlib>
@@ -69,7 +70,7 @@ auto is_unknown(rmw_qos_liveliness_policy_t policy) -> bool {
 }
 
 auto is_best_available(rmw_time_t time) -> bool {
-    return time.sec == BEST_AVAILABLE_DURATION.sec && time.nsec == BEST_AVAILABLE_DURATION.nsec;
+    return rmw_time_equal(time, BEST_AVAILABLE_DURATION);
 }
 
 auto resolve(rmw_qos_history_policy_t policy) -> rmw_qos_history_policy_t {
