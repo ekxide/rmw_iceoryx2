@@ -193,7 +193,6 @@ TEST_F(RmwGraphTest, can_get_node_names_with_enclaves) {
 
     auto options = rmw_get_zero_initialized_init_options();
     ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
-    test_allocator().deallocate(options.enclave, test_allocator().state);
     options.enclave = rcutils_strdup("/sensors", test_allocator());
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
@@ -698,7 +697,7 @@ TEST_F(RmwGraphTest, nodes_and_topics_of_another_domain_are_not_listed) {
     ASSERT_NE(create_default_publisher<Defaults>(domain_zero_topic), nullptr);
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.domain_id = OTHER_DOMAIN_ID;
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
@@ -750,7 +749,7 @@ TEST_F(RmwGraphTest, messages_do_not_cross_domains) {
     ASSERT_NE(subscription, nullptr);
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.domain_id = OTHER_DOMAIN_ID;
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
@@ -783,7 +782,7 @@ TEST_F(RmwGraphTest, services_do_not_cross_domains) {
     ASSERT_NE(client, nullptr);
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.domain_id = OTHER_DOMAIN_ID;
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
@@ -1162,7 +1161,7 @@ TEST_F(RmwGraphTest, graph_guard_condition_is_triggered_when_another_context_cha
     EXPECT_EQ(wait(rmw_time_t{0, 20000000}), RMW_RET_TIMEOUT);
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
     auto* node = rmw_create_node(&context, "Other", "/Sensors");
@@ -1197,7 +1196,7 @@ TEST_F(RmwGraphTest, graph_guard_condition_is_triggered_when_a_shut_down_context
     using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
     auto* node = rmw_create_node(&context, "Other", "/Sensors");
@@ -1354,7 +1353,7 @@ TEST_F(RmwGraphServiceTest, contexts_join_a_graph_service_created_by_another_ice
     ASSERT_TRUE(native_service.has_value());
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));
     EXPECT_EQ(native_service->dynamic_config().number_of_notifiers(), 1U);
@@ -1390,7 +1389,7 @@ TEST_F(RmwGraphServiceTest, init_fails_when_the_graph_service_has_no_room_for_an
     ASSERT_TRUE(native_notifier.has_value());
 
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     auto context = rmw_get_zero_initialized_context();
     EXPECT_EQ(rmw_init(&options, &context), RMW_RET_ERROR);
     rcutils_reset_error();

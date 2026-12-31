@@ -284,7 +284,7 @@ TEST_F(RmwRequestResponseTest, a_response_reaches_the_client) {
 
 TEST_F(RmwRequestResponseTest, clients_and_servers_join_services_created_with_fewer_nodes) {
     auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+    initialize_init_options(options);
     options.impl->max_nodes_per_service.emplace(::rmw::iox2::DEFAULT_MAX_NODES_PER_SERVICE + 1U);
     auto context = rmw_get_zero_initialized_context();
     ASSERT_RMW_OK(rmw_init(&options, &context));

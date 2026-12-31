@@ -13,6 +13,7 @@
 #include "assertions.hpp"
 #include "iox2/log.hpp"
 #include "rcutils/allocator.h"
+#include "rcutils/strdup.h"
 #include "rmw/rmw.h"
 #include "rosidl_typesupport_cpp/message_type_support.hpp"
 #include "rosidl_typesupport_cpp/service_type_support.hpp"
@@ -26,6 +27,8 @@
 
 namespace rmw::iox2::testing
 {
+
+constexpr const char* TEST_ENCLAVE = "/";
 
 class TestBase : public ::testing::Test
 {
@@ -72,9 +75,16 @@ protected:
         initialize_test_node();
     }
 
+    void initialize_init_options(rmw_init_options_t& options,
+                                 rcutils_allocator_t allocator = rcutils_get_default_allocator()) {
+        ASSERT_RMW_OK(rmw_init_options_init(&options, allocator));
+        options.enclave = rcutils_strdup(TEST_ENCLAVE, allocator);
+        ASSERT_NE(options.enclave, nullptr);
+    }
+
     void initialize_test_context() {
         m_init_options = rmw_get_zero_initialized_init_options();
-        ASSERT_RMW_OK(rmw_init_options_init(&m_init_options, m_allocator));
+        initialize_init_options(m_init_options);
         m_init_options.instance_id = test_id();
         m_test_context = rmw_get_zero_initialized_context();
         ASSERT_RMW_OK(rmw_init(&m_init_options, &m_test_context));

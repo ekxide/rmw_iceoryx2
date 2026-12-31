@@ -25,8 +25,6 @@
 #include <cstring>
 #include <system_error>
 
-constexpr const char* DEFAULT_ENCLAVE = "";
-
 namespace
 {
 
@@ -111,7 +109,7 @@ rmw_ret_t rmw_init_options_init(rmw_init_options_t* init_options, rcutils_alloca
     init_options->allocator = allocator;
     init_options->instance_id = 0;
     init_options->domain_id = RMW_DEFAULT_DOMAIN_ID;
-    init_options->enclave = rcutils_strdup(DEFAULT_ENCLAVE, allocator);
+    init_options->enclave = nullptr;
     init_options->impl = impl_ptr.value();
 
     return RMW_RET_OK;
