@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <thread>
 #include <vector>
 
 namespace
@@ -131,6 +132,56 @@ TEST_F(RmwGidTest, gids_of_different_endpoint_kinds_differ) {
     EXPECT_EQ(std::adjacent_find(gids.begin(), gids.end()), gids.end());
     EXPECT_RMW_OK(rmw_topic_endpoint_info_array_fini(&subscriptions, &allocator));
     EXPECT_RMW_OK(rmw_service_endpoint_info_array_fini(&servers, &allocator));
+}
+
+TEST_F(RmwGidTest, several_threads_get_the_same_gid_of_one_publisher) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    constexpr size_t THREADS = 4;
+
+    auto* publisher = create_default_publisher<Defaults>(create_test_topic());
+    ASSERT_NE(publisher, nullptr);
+
+    std::array<rmw_gid_t, THREADS> gids{};
+    std::vector<std::thread> threads;
+    for (auto& gid : gids) {
+        threads.emplace_back([publisher, &gid] { EXPECT_RMW_OK(rmw_get_gid_for_publisher(publisher, &gid)); });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+
+    rmw_gid_t expected{};
+    ASSERT_RMW_OK(rmw_get_gid_for_publisher(publisher, &expected));
+    for (const auto& gid : gids) {
+        bool equal = false;
+        ASSERT_RMW_OK(rmw_compare_gids_equal(&gid, &expected, &equal));
+        EXPECT_TRUE(equal);
+    }
+}
+
+TEST_F(RmwGidTest, several_threads_get_the_same_gid_of_one_client) {
+    using rmw_iceoryx2_cxx_test_msgs::srv::BasicTypes;
+    constexpr size_t THREADS = 4;
+
+    auto* client = create_client<BasicTypes>(create_test_topic());
+    ASSERT_NE(client, nullptr);
+
+    std::array<rmw_gid_t, THREADS> gids{};
+    std::vector<std::thread> threads;
+    for (auto& gid : gids) {
+        threads.emplace_back([client, &gid] { EXPECT_RMW_OK(rmw_get_gid_for_client(client, &gid)); });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+
+    rmw_gid_t expected{};
+    ASSERT_RMW_OK(rmw_get_gid_for_client(client, &expected));
+    for (const auto& gid : gids) {
+        bool equal = false;
+        ASSERT_RMW_OK(rmw_compare_gids_equal(&gid, &expected, &equal));
+        EXPECT_TRUE(equal);
+    }
 }
 
 } // namespace

@@ -85,7 +85,7 @@ Client::Client(CreationLock,
         return;
     }
 
-    m_iox2_unique_id.emplace(iox2_client->id());
+    m_iox2_unique_id = iox2_client->id().bytes();
     m_iox2_client.emplace(std::move(iox2_client.value()));
     m_iox2_service.emplace(std::move(iox2_service.value()));
 
@@ -158,9 +158,8 @@ auto Client::set_callback(rmw_event_callback_t callback, const void* user_data)
     return {};
 }
 
-auto Client::unique_id() -> const ::iox2::bb::Optional<RawIdType>& {
-    auto& bytes = m_iox2_unique_id->bytes();
-    return bytes;
+auto Client::unique_id() const -> const ::iox2::bb::Optional<RawIdType>& {
+    return m_iox2_unique_id;
 }
 
 auto Client::service() const -> const std::string& {

@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cstring>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -542,6 +543,52 @@ TEST_F(RmwRequestResponseTest, each_client_gets_its_own_response) {
         ASSERT_RMW_OK(rmw_take_response(client, &header, &response, &taken));
         EXPECT_FALSE(taken);
     }
+}
+
+TEST_F(RmwRequestResponseTest, several_threads_take_the_responses_of_one_client) {
+    constexpr size_t THREADS = ::rmw::iox2::DEFAULT_MAX_ACTIVE_REQUESTS_PER_CLIENT;
+    auto* service = create_service<BasicTypes>(create_test_topic());
+    auto* client = create_client<BasicTypes>(create_test_topic());
+    RMW_ASSERT_NE(service, nullptr);
+    RMW_ASSERT_NE(client, nullptr);
+
+    std::vector<int64_t> sequence_ids(THREADS);
+    for (auto& sequence_id : sequence_ids) {
+        BasicTypes::Request request;
+        ASSERT_RMW_OK(rmw_send_request(client, &request, &sequence_id));
+        rmw_service_info_t request_header{};
+        bool taken = false;
+        ASSERT_RMW_OK(rmw_take_request(service, &request_header, &request, &taken));
+        ASSERT_TRUE(taken);
+        BasicTypes::Response response;
+        ASSERT_RMW_OK(rmw_send_response(service, &request_header.request_id, &response));
+    }
+
+    std::vector<rmw_service_info_t> response_headers(THREADS);
+    std::vector<std::thread> threads;
+    for (auto& response_header : response_headers) {
+        threads.emplace_back([client, &response_header] {
+            BasicTypes::Response response;
+            bool taken = false;
+            EXPECT_RMW_OK(rmw_take_response(client, &response_header, &response, &taken));
+            EXPECT_TRUE(taken);
+        });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+
+    rmw_gid_t client_gid{};
+    ASSERT_RMW_OK(rmw_get_gid_for_client(client, &client_gid));
+    std::vector<int64_t> taken_ids;
+    for (const auto& response_header : response_headers) {
+        EXPECT_TRUE(std::equal(client_gid.data,
+                               client_gid.data + RMW_GID_STORAGE_SIZE,
+                               reinterpret_cast<const uint8_t*>(response_header.request_id.writer_guid)));
+        taken_ids.push_back(response_header.request_id.sequence_number);
+    }
+    std::sort(taken_ids.begin(), taken_ids.end());
+    EXPECT_EQ(taken_ids, sequence_ids);
 }
 
 TEST_F(RmwRequestResponseTest, responding_to_a_client_that_is_gone_succeeds) {

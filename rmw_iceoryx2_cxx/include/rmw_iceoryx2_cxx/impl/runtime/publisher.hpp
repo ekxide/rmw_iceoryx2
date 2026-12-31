@@ -61,7 +61,6 @@ public:
 
 private:
     using RawIdType = ::iox2::RawIdType;
-    using IdType = ::iox2::UniquePublisherId;
 
     using IceoryxNotifier = Iceoryx2::InterProcess::Notifier;
     using IceoryxService = Iceoryx2::InterProcess::PublishSubscribe<Payload, UserHeader>;
@@ -91,7 +90,7 @@ public:
 
     /// @brief Get the unique identifier of this publisher
     /// @return The unique id or empty optional if failing to retrieve it from iceoryx2
-    auto unique_id() -> const ::iox2::bb::Optional<RawIdType>&;
+    auto unique_id() const -> const ::iox2::bb::Optional<RawIdType>&;
 
     /// @brief Get the topic name
     /// @return The topic name as string
@@ -175,7 +174,7 @@ private:
     std::string m_service_name;
     Qos m_qos;
 
-    ::iox2::bb::Optional<IdType> m_iox2_unique_id;
+    ::iox2::bb::Optional<RawIdType> m_iox2_unique_id;
     ::iox2::bb::Optional<IceoryxNotifier> m_iox2_notifier;
     ::iox2::bb::Optional<IceoryxService> m_iox2_service;
     ::iox2::bb::Optional<IceoryxPublisher> m_iox2_publisher;
