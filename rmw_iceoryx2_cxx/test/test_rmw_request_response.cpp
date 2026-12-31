@@ -472,6 +472,42 @@ TEST_F(RmwRequestResponseTest, responses_find_their_requests) {
     }
 }
 
+TEST_F(RmwRequestResponseTest, a_response_of_a_gone_server_is_taken_while_an_older_request_has_none) {
+    auto* service = create_service<BasicTypes>(create_test_topic());
+    auto* client = create_client<BasicTypes>(create_test_topic());
+    RMW_ASSERT_NE(service, nullptr);
+    RMW_ASSERT_NE(client, nullptr);
+
+    auto request = make_request(1);
+    auto response = make_response(1);
+    int64_t sequence_id = 0;
+    rmw_service_info_t header{};
+    BasicTypes::Response received_response;
+    bool taken = false;
+    ASSERT_RMW_OK(rmw_send_request(client, &request, &sequence_id));
+    ASSERT_RMW_OK(rmw_take_request(service, &header, &request, &taken));
+    ASSERT_RMW_OK(rmw_send_response(service, &header.request_id, &response));
+    ASSERT_RMW_OK(rmw_take_response(client, &header, &received_response, &taken));
+    ASSERT_TRUE(taken);
+
+    int64_t older_sequence_id = 0;
+    ASSERT_RMW_OK(rmw_send_request(client, &request, &older_sequence_id));
+    ASSERT_RMW_OK(rmw_send_request(client, &request, &sequence_id));
+    ASSERT_RMW_OK(rmw_take_request(service, &header, &request, &taken));
+    ASSERT_RMW_OK(rmw_take_request(service, &header, &request, &taken));
+    ASSERT_TRUE(taken);
+    ASSERT_EQ(header.request_id.sequence_number, sequence_id);
+
+    response = make_response(2);
+    ASSERT_RMW_OK(rmw_send_response(service, &header.request_id, &response));
+    destroy_service(service);
+
+    ASSERT_RMW_OK(rmw_take_response(client, &header, &received_response, &taken));
+    ASSERT_TRUE(taken);
+    EXPECT_EQ(received_response, response);
+    EXPECT_EQ(header.request_id.sequence_number, sequence_id);
+}
+
 TEST_F(RmwRequestResponseTest, each_client_gets_its_own_response) {
     auto* service = create_service<BasicTypes>(create_test_topic());
     auto* first_client = create_client<BasicTypes>(create_test_topic());

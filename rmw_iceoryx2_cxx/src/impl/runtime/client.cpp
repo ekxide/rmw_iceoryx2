@@ -278,7 +278,10 @@ auto Client::take_response() -> ::iox2::bb::Expected<::iox2::bb::Optional<Client
 
     std::lock_guard<std::mutex> lock{m_port_mutex};
 
-    for (auto it = m_pending_responses.begin(); it != m_pending_responses.end();) {
+    for (auto it = m_pending_responses.begin(); it != m_pending_responses.end(); ++it) {
+        if (!it->second.has_response()) {
+            continue;
+        }
         auto result = it->second.receive();
         if (!result.has_value()) {
             RMW_IOX2_CHAIN_ERROR_MSG(::iox2::bb::into<const char*>(result.error()));
@@ -298,7 +301,6 @@ auto Client::take_response() -> ::iox2::bb::Expected<::iox2::bb::Optional<Client
 
             return Optional<ClientResponse>(ClientResponse{bytes, number_of_bytes, message_info});
         }
-        it = it->second.is_connected() ? std::next(it) : m_pending_responses.erase(it);
     }
 
     return Optional<ClientResponse>{::iox2::bb::NULLOPT};

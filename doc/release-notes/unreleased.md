@@ -43,6 +43,7 @@
 -->
 
 * Fix a crash when a client goes away while its server takes requests from several threads [#3](https://github.com/ekxide/rmw_iceoryx2/issues/3)
+* Keep a response that arrives while the client is taking [#3](https://github.com/ekxide/rmw_iceoryx2/issues/3)
 * Fix memory leaks and loans kept after a failed take [#7](https://github.com/ekxide/rmw_iceoryx2/issues/7)
 * Fix failing `gcc` build [#15](https://github.com/ekxide/rmw_iceoryx2/issues/15)
 * Fix failing `gcc` and `clang` build on Ubuntu 22.04 [#29](https://github.com/ekxide/rmw_iceoryx2/issues/29)
