@@ -38,6 +38,7 @@ constexpr size_t NO_STATIC_PEERS = 0;
 constexpr size_t STATIC_PEER_COUNT = 1;
 constexpr const char* SECURITY_ROOT_PATH = "/keystore";
 constexpr const char* NO_SECURITY_ROOT_PATH = nullptr;
+constexpr size_t DOMAIN_ID = 7;
 
 auto deallocate_non_null(void* pointer, void* state) -> void {
     EXPECT_NE(pointer, nullptr);
@@ -107,6 +108,34 @@ TEST_F(RmwInitTest, reports_zero_initialized_init_options_as_such) {
     rcutils_reset_error();
     EXPECT_EQ(context.implementation_identifier, nullptr);
     EXPECT_EQ(context.impl, nullptr);
+}
+
+TEST_F(RmwInitTest, context_keeps_a_copy_of_the_init_options) {
+    FailingAllocatorState state{UNLIMITED_ALLOCATIONS, NO_ALLOCATIONS};
+    rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
+    rmw_context_t context = rmw_get_zero_initialized_context();
+    initialize_init_options(init_options, failing_allocator(&state));
+    init_options.domain_id = DOMAIN_ID;
+    ASSERT_RMW_OK(rmw_security_options_set_root_path(
+        SECURITY_ROOT_PATH, &init_options.allocator, &init_options.security_options));
+    ASSERT_RMW_OK(
+        rmw_discovery_options_init(&init_options.discovery_options, STATIC_PEER_COUNT, &init_options.allocator));
+
+    ASSERT_RMW_OK(rmw_init(&init_options, &context));
+    EXPECT_EQ(context.options.domain_id, DOMAIN_ID);
+    EXPECT_NE(context.options.enclave, init_options.enclave);
+    EXPECT_STREQ(context.options.enclave, TEST_ENCLAVE);
+    EXPECT_NE(context.options.security_options.security_root_path, init_options.security_options.security_root_path);
+    EXPECT_STREQ(context.options.security_options.security_root_path, SECURITY_ROOT_PATH);
+    EXPECT_NE(context.options.discovery_options.static_peers, init_options.discovery_options.static_peers);
+    EXPECT_EQ(context.options.discovery_options.static_peers_count, STATIC_PEER_COUNT);
+    EXPECT_NE(context.options.impl, nullptr);
+    EXPECT_NE(context.options.impl, init_options.impl);
+
+    EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
+    EXPECT_RMW_OK(rmw_shutdown(&context));
+    EXPECT_RMW_OK(rmw_context_fini(&context));
+    EXPECT_EQ(state.live, NO_ALLOCATIONS);
 }
 
 class RmwInitOptionsTest : public TestBase
@@ -293,6 +322,27 @@ TEST_P(RmwInitOptionsCopyFailureTest, frees_what_it_copied_and_leaves_the_destin
     EXPECT_EQ(state.live, live_before_copy);
 
     EXPECT_RMW_OK(rmw_init_options_fini(&src));
+}
+
+TEST_P(RmwInitOptionsCopyFailureTest, rmw_init_frees_what_it_copied_and_leaves_the_context_zero_initialized) {
+    FailingAllocatorState state{UNLIMITED_ALLOCATIONS, NO_ALLOCATIONS};
+    rmw_init_options_t init_options = rmw_get_zero_initialized_init_options();
+    initialize_init_options(init_options, failing_allocator(&state));
+    init_options.security_options.security_root_path =
+        rcutils_strdup(GetParam().security_root_path, init_options.allocator);
+    ASSERT_RMW_OK(rmw_discovery_options_init(
+        &init_options.discovery_options, GetParam().static_peer_count, &init_options.allocator));
+    const auto live_before_init = state.live;
+    state.remaining = GetParam().successful_allocations;
+
+    rmw_context_t context = rmw_get_zero_initialized_context();
+    EXPECT_RMW_ERR(RMW_RET_BAD_ALLOC, rmw_init(&init_options, &context));
+    EXPECT_EQ(context.implementation_identifier, nullptr);
+    EXPECT_EQ(context.impl, nullptr);
+    EXPECT_EQ(context.options.enclave, nullptr);
+    EXPECT_EQ(state.live, live_before_init);
+
+    EXPECT_RMW_OK(rmw_init_options_fini(&init_options));
 }
 
 INSTANTIATE_TEST_SUITE_P(

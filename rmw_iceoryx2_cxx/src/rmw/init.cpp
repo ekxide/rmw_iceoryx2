@@ -9,7 +9,6 @@
 
 #include "rmw/init.h"
 #include "rcpputils/scope_exit.hpp"
-#include "rcutils/strdup.h"
 #include "rmw/enclave.h"
 #include "rmw/init_options.h"
 #include "rmw/ret_types.h"
@@ -236,27 +235,32 @@ rmw_ret_t rmw_init(const rmw_init_options_t* rmw_init_options, rmw_context_t* co
         return RMW_RET_ERROR;
     }
 
+    auto options = rmw_get_zero_initialized_init_options();
+    if (auto result = rmw_init_options_copy(rmw_init_options, &options); result != RMW_RET_OK) {
+        return result;
+    }
+    auto free_options = rcpputils::make_scope_exit([&options]() { (void)rmw_init_options_fini(&options); });
+
     auto ptr = allocate<rmw_context_impl_s>();
     if (!ptr.has_value()) {
         RMW_IOX2_CHAIN_ERROR_MSG("failed to allocate memory for rmw_context_impl_s");
         return RMW_RET_ERROR;
     }
 
-    const size_t domain_id = rmw_init_options->domain_id == RMW_DEFAULT_DOMAIN_ID ? ::rmw::iox2::DEFAULT_DOMAIN_ID
-                                                                                  : rmw_init_options->domain_id;
-    if (!create_in_place<rmw_context_impl_s>(
-             ptr.value(), rmw_init_options->instance_id, domain_id, *rmw_init_options->impl)
-             .has_value()) {
+    const size_t domain_id =
+        options.domain_id == RMW_DEFAULT_DOMAIN_ID ? ::rmw::iox2::DEFAULT_DOMAIN_ID : options.domain_id;
+    if (!create_in_place<rmw_context_impl_s>(ptr.value(), options.instance_id, domain_id, *options.impl).has_value()) {
         destruct<rmw_context_impl_s>(ptr.value());
         deallocate(ptr.value());
         RMW_IOX2_CHAIN_ERROR_MSG("failed to construct rmw_context_impl_s");
         return RMW_RET_ERROR;
     }
-    context->instance_id = rmw_init_options->instance_id;
+
+    free_options.cancel();
+    context->instance_id = options.instance_id;
     context->actual_domain_id = domain_id;
     context->implementation_identifier = rmw_get_implementation_identifier();
-    context->options.allocator = rmw_init_options->allocator;
-    context->options.enclave = rcutils_strdup(rmw_init_options->enclave, rmw_init_options->allocator);
+    context->options = options;
     context->impl = ptr.value();
 
     return RMW_RET_OK;
@@ -293,11 +297,9 @@ rmw_ret_t rmw_context_fini(rmw_context_t* rmw_context) {
 
     destruct<rmw_context_impl_s>(rmw_context->impl);
     deallocate(rmw_context->impl);
-    if (rmw_context->options.enclave != nullptr) {
-        rmw_context->options.allocator.deallocate(rmw_context->options.enclave, rmw_context->options.allocator.state);
-    }
+    const auto result = rmw_init_options_fini(&rmw_context->options);
     *rmw_context = rmw_get_zero_initialized_context();
 
-    return RMW_RET_OK;
+    return result;
 }
 }
