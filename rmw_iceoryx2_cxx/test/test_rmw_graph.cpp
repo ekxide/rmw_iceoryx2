@@ -27,6 +27,8 @@
 #include "rmw/service_endpoint_info_array.h"
 #include "rmw/time.h"
 #include "rmw/topic_endpoint_info_array.h"
+#include "rmw/validate_namespace.h"
+#include "rmw/validate_node_name.h"
 #include "rmw_iceoryx2_cxx/impl/common/names.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/client.hpp"
 #include "rmw_iceoryx2_cxx/impl/runtime/graph.hpp"
@@ -52,6 +54,15 @@ namespace
 using namespace rmw::iox2::testing;
 
 constexpr size_t OTHER_DOMAIN_ID = 7;
+constexpr size_t MAX_ENCLAVE_LENGTH = ::iox2::Attribute::Value::capacity();
+
+auto long_name(char letter, size_t length) -> std::string {
+    return std::string(length, letter);
+}
+
+auto long_path(char letter, size_t length) -> std::string {
+    return "/" + std::string(length - 1, letter);
+}
 
 class RmwGraphTest : public TestBase
 {
@@ -120,6 +131,15 @@ protected:
             }
         }
         return false;
+    }
+
+    void init_context(rmw_init_options_t& options, rmw_context_t& context, const std::string& enclave) {
+        options = rmw_get_zero_initialized_init_options();
+        ASSERT_RMW_OK(rmw_init_options_init(&options, test_allocator()));
+        options.enclave = rcutils_strdup(enclave.c_str(), test_allocator());
+        options.instance_id = test_id();
+        context = rmw_get_zero_initialized_context();
+        ASSERT_RMW_OK(rmw_init(&options, &context));
     }
 };
 
@@ -226,6 +246,96 @@ TEST_F(RmwGraphTest, can_get_node_names_with_enclaves) {
     ASSERT_RMW_OK(rmw_context_fini(&context));
     ASSERT_RMW_OK(rmw_init_options_fini(&options));
     ASSERT_RMW_OK(rmw_destroy_node(camera_node));
+}
+
+struct LongNodeName
+{
+    std::string label;
+    std::string node_namespace;
+    std::string name;
+    std::string enclave;
+};
+
+class RmwGraphLongNodeNameTest : public RmwGraphTest, public ::testing::WithParamInterface<LongNodeName>
+{
+};
+
+TEST_P(RmwGraphLongNodeNameTest, lists_the_node_with_its_names_and_publishers) {
+    using rmw_iceoryx2_cxx_test_msgs::msg::Defaults;
+    const auto& long_node = GetParam();
+
+    rmw_init_options_t options;
+    rmw_context_t context;
+    init_context(options, context, long_node.enclave);
+    auto node = rmw_create_node(&context, long_node.name.c_str(), long_node.node_namespace.c_str());
+    ASSERT_NE(node, nullptr);
+    auto topic = create_test_topic("/LongNodeName");
+    auto publisher_options = rmw_get_default_publisher_options();
+    auto publisher = rmw_create_publisher(
+        node, test_type_support<Defaults>(), topic.c_str(), &rmw_qos_profile_default, &publisher_options);
+    ASSERT_NE(publisher, nullptr);
+
+    rcutils_string_array_t names = rcutils_get_zero_initialized_string_array();
+    rcutils_string_array_t namespaces = rcutils_get_zero_initialized_string_array();
+    rcutils_string_array_t enclaves = rcutils_get_zero_initialized_string_array();
+    EXPECT_RMW_OK(rmw_get_node_names_with_enclaves(test_node(), &names, &namespaces, &enclaves));
+    size_t listed = 0;
+    for (size_t i = 0; i < names.size; ++i) {
+        if (long_node.name == names.data[i] && long_node.node_namespace == namespaces.data[i]
+            && long_node.enclave == enclaves.data[i]) {
+            ++listed;
+        }
+    }
+    EXPECT_EQ(listed, 1U);
+
+    auto allocator = rcutils_get_default_allocator();
+    auto names_and_types = rmw_get_zero_initialized_names_and_types();
+    ASSERT_RMW_OK(rmw_get_publisher_names_and_types_by_node(
+        test_node(), &allocator, long_node.name.c_str(), long_node.node_namespace.c_str(), false, &names_and_types));
+    EXPECT_STREQ(first_type_of_topic(names_and_types, topic.c_str()), "rmw_iceoryx2_cxx_test_msgs/msg/Defaults");
+
+    auto info = rmw_get_zero_initialized_topic_endpoint_info_array();
+    ASSERT_RMW_OK(rmw_get_publishers_info_by_topic(test_node(), &allocator, topic.c_str(), false, &info));
+    ASSERT_EQ(info.size, 1U);
+    EXPECT_EQ(long_node.name, info.info_array[0].node_name);
+    EXPECT_EQ(long_node.node_namespace, info.info_array[0].node_namespace);
+
+    ASSERT_RMW_OK(rmw_topic_endpoint_info_array_fini(&info, &allocator));
+    ASSERT_RMW_OK(rmw_names_and_types_fini(&names_and_types));
+    ASSERT_RMW_OK(rcutils_string_array_fini(&names));
+    ASSERT_RMW_OK(rcutils_string_array_fini(&namespaces));
+    ASSERT_RMW_OK(rcutils_string_array_fini(&enclaves));
+    ASSERT_RMW_OK(rmw_destroy_publisher(node, publisher));
+    ASSERT_RMW_OK(rmw_destroy_node(node));
+    ASSERT_RMW_OK(rmw_shutdown(&context));
+    ASSERT_RMW_OK(rmw_context_fini(&context));
+    ASSERT_RMW_OK(rmw_init_options_fini(&options));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    LongNodeNames,
+    RmwGraphLongNodeNameTest,
+    ::testing::Values(LongNodeName{"longest",
+                                   long_path('s', RMW_NAMESPACE_MAX_LENGTH),
+                                   long_name('n', RMW_NODE_NAME_MAX_NAME_LENGTH),
+                                   long_path('e', MAX_ENCLAVE_LENGTH)},
+                      LongNodeName{"long_namespace", long_path('s', RMW_NAMESPACE_MAX_LENGTH), "Camera", "/"},
+                      LongNodeName{"long_name", "/", long_name('n', RMW_NODE_NAME_MAX_NAME_LENGTH), "/"},
+                      LongNodeName{"long_enclave", "/Sensors", "Camera", long_path('e', MAX_ENCLAVE_LENGTH)}),
+    [](const auto& info) { return info.param.label; });
+
+TEST_F(RmwGraphTest, fails_to_create_a_node_whose_enclave_does_not_fit_an_attribute) {
+    rmw_init_options_t options;
+    rmw_context_t context;
+    init_context(options, context, long_path('e', MAX_ENCLAVE_LENGTH + 1));
+
+    EXPECT_EQ(rmw_create_node(&context, "Camera", "/Sensors"), nullptr);
+    EXPECT_NE(std::string(rmw_get_error_string().str).find("node identity attributes"), std::string::npos);
+    rcutils_reset_error();
+
+    ASSERT_RMW_OK(rmw_shutdown(&context));
+    ASSERT_RMW_OK(rmw_context_fini(&context));
+    ASSERT_RMW_OK(rmw_init_options_fini(&options));
 }
 
 // ---------------------------------------------------------------------------

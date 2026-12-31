@@ -43,47 +43,6 @@ constexpr std::string_view SERVICE_PREFIX = "ros2://services";
 constexpr std::string_view REQUEST_SUFFIX = "_Request";
 constexpr const char* UNKNOWN_TYPE = "UNKNOWN";
 
-/// Parse a node's namespace, name and enclave out of an iceoryx2 instance name of the
-/// form `ros2://context/<id>/nodes/<namespace>/<name>`.
-auto parse_node_name(std::string_view full_name) -> ::iox2::bb::Optional<::rmw::iox2::NodeName> {
-    using ::rmw::iox2::NodeName;
-
-    constexpr std::string_view ENCLAVE_MARKER = "?enclave=";
-    std::string enclave{"/"};
-    if (auto marker = full_name.find(ENCLAVE_MARKER); marker != std::string_view::npos) {
-        enclave = std::string(full_name.substr(marker + ENCLAVE_MARKER.length()));
-        full_name = full_name.substr(0, marker);
-    }
-
-    constexpr std::string_view ROS2_PREFIX = "ros2://context/";
-    if (full_name.substr(0, ROS2_PREFIX.length()) != ROS2_PREFIX) {
-        return ::iox2::bb::NULLOPT;
-    }
-
-    // Find the "/nodes/" part after the context ID.
-    constexpr std::string_view NODES_MARKER = "/nodes/";
-    auto nodes_pos = full_name.find(NODES_MARKER);
-    if (nodes_pos == std::string_view::npos) {
-        return ::iox2::bb::NULLOPT;
-    }
-
-    // Extract the part after "/nodes/".
-    auto node_part = full_name.substr(nodes_pos + NODES_MARKER.length());
-    if (node_part.empty()) {
-        return ::iox2::bb::NULLOPT;
-    }
-
-    // Split into namespace and name.
-    auto last_slash = node_part.find_last_of('/');
-    if (last_slash == std::string_view::npos) {
-        return NodeName{std::string(node_part), "", std::move(enclave)};
-    }
-
-    return NodeName{std::string(node_part.substr(last_slash + 1)),
-                    std::string(node_part.substr(0, last_slash)),
-                    std::move(enclave)};
-}
-
 /// Parse a ROS topic or service name out of an iceoryx2 service name of the form
 /// `<prefix><name>`, e.g. `ros2://topics<topic>` or `ros2://services<service>`.
 auto parse_ros_name(std::string_view prefix, const char* full_name) -> ::iox2::bb::Optional<std::string> {
@@ -107,7 +66,30 @@ auto to_key(const ::iox2::UniqueNodeId& node_id) -> NodeIdKey {
     return {node_id.value_high(), node_id.value_low()};
 }
 
-/// Build a lookup, from node unique id to its parsed name, namespace and enclave, by
+/// Read a node's name, namespace and enclave from the attributes of its identity service.
+auto read_node_name(::rmw::iox2::Node& node, const ::iox2::UniqueNodeId& node_id)
+    -> ::iox2::bb::Optional<::rmw::iox2::NodeName> {
+    using ::rmw::iox2::Iceoryx2;
+    using ::rmw::iox2::attributes::NodeIdentity;
+
+    auto identity = node.iox2().lookup_service<Iceoryx2::ServiceType::Ipc>(::rmw::iox2::names::node_identity(node_id),
+                                                                           Iceoryx2::MessagingPattern::Event);
+    if (!identity.has_value()) {
+        return ::iox2::bb::NULLOPT;
+    }
+
+    ::rmw::iox2::NodeName node_name{};
+    for (auto [key, field] : {std::pair{NodeIdentity::KEY_NAME, &node_name.node_name},
+                              std::pair{NodeIdentity::KEY_NAMESPACE, &node_name.node_namespace},
+                              std::pair{NodeIdentity::KEY_ENCLAVE, &node_name.enclave}}) {
+        ::rmw::iox2::attributes::visit_attribute_value(identity.value().static_details.attributes(),
+                                                       key,
+                                                       [target = field](const char* value) { *target = value; });
+    }
+    return node_name;
+}
+
+/// Build a lookup, from node unique id to its name, namespace and enclave, by
 /// inspecting the alive nodes in iceoryx2.
 auto build_node_id_lookup(::rmw::iox2::Node& node)
     -> ::iox2::bb::Expected<std::map<NodeIdKey, ::rmw::iox2::NodeName>, ::rmw::iox2::GraphError> {
@@ -117,14 +99,10 @@ auto build_node_id_lookup(::rmw::iox2::Node& node)
 
     std::map<NodeIdKey, ::rmw::iox2::NodeName> nodes{};
     auto config = node.iox2().ipc().config();
-    auto list_result = Iceoryx2::InterProcess::Handle::list(config, [&nodes](auto node_state) {
-        node_state.alive([&nodes](const auto view) {
-            const auto& details = view.details();
-            if (details.has_value()) {
-                auto name_str = details.value().name().to_string();
-                if (auto node_name = parse_node_name(name_str.unchecked_access().c_str()); node_name.has_value()) {
-                    nodes.emplace(to_key(view.id()), std::move(node_name.value()));
-                }
+    auto list_result = Iceoryx2::InterProcess::Handle::list(config, [&nodes, &node](auto node_state) {
+        node_state.alive([&nodes, &node](const auto view) {
+            if (auto node_name = read_node_name(node, view.id()); node_name.has_value()) {
+                nodes.emplace(to_key(view.id()), std::move(node_name.value()));
             }
         });
         return CallbackProgression::Continue;

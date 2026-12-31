@@ -492,4 +492,14 @@ auto TryConvert<AttributeVerifier>::from(const rosidl_type_hash_t& type_hash) ->
     return verifier;
 }
 
+auto attributes::NodeIdentity::encode(const char* name, const char* node_namespace, const char* enclave)
+    -> Optional<AttributeSpecifier> {
+    AttributeSpecifier specifier;
+    if (!write_attribute(specifier, KEY_NAME, name) || !write_attribute(specifier, KEY_NAMESPACE, node_namespace)
+        || !write_attribute(specifier, KEY_ENCLAVE, enclave)) {
+        return NULLOPT;
+    }
+    return specifier;
+}
+
 } // namespace rmw::iox2
