@@ -36,12 +36,11 @@ void populate_message_info(rmw_message_info_t* message_info, const ::rmw::iox2::
     if (rcutils_system_time_now(&received) != RCUTILS_RET_OK) {
         received = 0;
     }
+    *message_info = rmw_get_zero_initialized_message_info();
     message_info->source_timestamp = sample_info.header.source_timestamp;
     message_info->received_timestamp = received;
     message_info->publication_sequence_number = sample_info.header.publication_sequence_number;
     message_info->reception_sequence_number = sample_info.reception_sequence_number;
-    message_info->from_intra_process = false;
-    message_info->publisher_gid = rmw_gid_t{};
     message_info->publisher_gid.implementation_identifier = rmw_get_implementation_identifier();
     std::copy(sample_info.publisher_id.unchecked_access().data(),
               sample_info.publisher_id.unchecked_access().data() + RMW_GID_STORAGE_SIZE,
