@@ -10,6 +10,7 @@
 #include "rmw/init.h"
 #include "rcpputils/scope_exit.hpp"
 #include "rcutils/strdup.h"
+#include "rmw/enclave.h"
 #include "rmw/init_options.h"
 #include "rmw/ret_types.h"
 #include "rmw_iceoryx2_cxx/impl/common/allocator.hpp"
@@ -147,15 +148,13 @@ rmw_ret_t rmw_init_options_copy(const rmw_init_options_t* src, rmw_init_options_
     auto allocator = src->allocator;
     char* enclave = nullptr;
     if (src->enclave != nullptr) {
-        enclave = rcutils_strdup(src->enclave, allocator);
-        if (enclave == nullptr) {
-            RMW_IOX2_CHAIN_ERROR_MSG("failed to duplicate enclave string");
-            return RMW_RET_BAD_ALLOC;
+        if (auto result = rmw_enclave_options_copy(src->enclave, &allocator, &enclave); result != RMW_RET_OK) {
+            return result;
         }
     }
     auto free_enclave = rcpputils::make_scope_exit([&enclave, &allocator]() {
         if (enclave != nullptr) {
-            allocator.deallocate(enclave, allocator.state);
+            (void)rmw_enclave_options_fini(enclave, &allocator);
         }
     });
 
@@ -198,7 +197,7 @@ rmw_ret_t rmw_init_options_fini(rmw_init_options_t* rmw_init_options) {
     using rmw::iox2::destruct;
 
     if (rmw_init_options->enclave != nullptr) {
-        rmw_init_options->allocator.deallocate(rmw_init_options->enclave, rmw_init_options->allocator.state);
+        (void)rmw_enclave_options_fini(rmw_init_options->enclave, &rmw_init_options->allocator);
     }
     auto result = rmw_security_options_fini(&rmw_init_options->security_options, &rmw_init_options->allocator);
     if (auto discovery_result = rmw_discovery_options_fini(&rmw_init_options->discovery_options);
